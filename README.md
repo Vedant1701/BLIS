@@ -1,6 +1,6 @@
 # BLIS - Bharat Legal Intelligence System
 
-**AI-Powered Legal Intelligence | Indian Legal Assistance | Retrieval-Augmented Generation**
+**Phase 2 complete · Accounts, role-based access and saved workspaces**
 
 ![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
@@ -12,11 +12,13 @@
 
 ## Project Overview
 
-Bharat Legal Intelligence System (BLIS) is an academic, AI-assisted legal information platform designed to make Indian legal information more accessible, understandable and affordable.
+BLIS is an academic project for exploring Indian legal information. Citizens can register, sign in and save case titles, draft text, questions and preferences. Advocates and administrators have separate workspaces. Next.js serves the interface, FastAPI checks permissions, and PostgreSQL stores account data.
 
-The platform combines a modern Next.js interface with a FastAPI backend and PostgreSQL persistence. BLIS supports citizen, advocate and administrator experiences, while current legal intelligence features remain demonstrations pending retrieval and language-model integration.
+**Legal answers are still examples.** The next milestone is to retrieve official legal text and verify citations. Use fictional data while testing.
 
-## Key Features
+[Setup guide](SETUP.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
+
+## Portal features and previews
 
 ### Citizen Portal
 
@@ -53,7 +55,7 @@ The platform combines a modern Next.js interface with a FastAPI backend and Post
 
 ## Current Implementation
 
-The account milestone is implemented and supports PostgreSQL-backed users and role-based sessions:
+The following features use the live API and database.
 
 - Public signup creates citizen accounts.
 - Advocate and administrator accounts are provisioned by authorized staff.
@@ -66,28 +68,14 @@ Legal research, AI answers, document analysis, verification, notifications, inqu
 
 ## Quick Start
 
-### Prerequisites
+Use Git and Node.js 24. The automated tests use Python 3.12 and PostgreSQL 16. The manual Windows checks passed with Python 3.13 and PostgreSQL 19.
 
-- Node.js 24
-- Python 3.12
-- PostgreSQL 16
-- Git
+| Database setup | Instructions |
+|---|---|
+| Existing PostgreSQL service on port 5432 | [Windows setup](SETUP.md) includes database creation, a private password prompt and the PostgreSQL 19 driver settings. |
+| Optional isolated PostgreSQL instance on port 55432 | [Local launcher](blis-backend/POSTGRESQL.md) uses separate data and credentials. It supports PostgreSQL 16–18. |
 
-Use the Windows PowerShell setup in [SETUP.md](SETUP.md). It includes database creation, staff account provisioning and automated test commands.
-
-### Development services
-
-Start the FastAPI backend:
-
-```powershell
-cd blis-backend
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:DATABASE_URL = "postgresql://blis:<password>@127.0.0.1:5432/blis"
-.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
-```
-
-Start the Next.js frontend in a second terminal:
+Choose one setup. Start FastAPI and confirm that [the health endpoint](http://127.0.0.1:8000/api/health) returns `{"ok":true}`. Keep the API terminal open. In a second PowerShell window at the repository root, run
 
 ```powershell
 cd blis-frontend
@@ -95,11 +83,20 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000>. The API health check is available at <http://127.0.0.1:8000/api/health>.
+Open [BLIS](http://localhost:3000), register a citizen account, and save a fictional case under **My cases**. Refresh the page and sign back in to check persistence.
 
-For complete setup and test instructions, see [SETUP.md](SETUP.md).
+## Phase 2 verification
+
+| Check | Result |
+|---|---|
+| PostgreSQL and FastAPI integration | 10 automated tests passed |
+| Browser workflows across 27 navigation entries | 11 Playwright tests passed |
+| Database and API restart | 1 persistence test passed |
+| Windows desktop | 5 manual checks passed for case creation, refresh, sign-out and return, admin route restrictions and account isolation |
 
 ## User Interface
+
+These screenshots show the earlier interface prototype.
 
 ### Citizen Dashboard
 
@@ -144,7 +141,7 @@ For complete setup and test instructions, see [SETUP.md](SETUP.md).
 
 Python, FastAPI, PostgreSQL and database sessions are implemented. Retrieval, cache and language-model components remain planned.
 
-## System Architecture
+## Planned system architecture
 
 ```mermaid
 flowchart TD
@@ -189,6 +186,9 @@ BLIS/
 │   ├── main.py
 │   ├── provision.py
 │   ├── requirements.txt
+│   ├── schema.sql
+│   ├── local_db.py
+│   ├── test_local_db.py
 │   └── test_api.py
 ├── SETUP.md
 └── README.md
@@ -208,7 +208,7 @@ The project follows a feature-based frontend architecture to improve maintainabi
 | Dark mode | Implemented |
 | AI legal chat | Demonstration implementation |
 | Statutory cross-referencing | UI prototype |
-| Document drafting | Sample interface |
+| Document drafting | Editable sample outlines, saved text and TXT export |
 | Advocate discovery | Demonstration implementation |
 | Authentication | Implemented |
 | Role-based authorization | Implemented |
@@ -231,7 +231,11 @@ Validation details are documented in [blis-frontend/VALIDATION.md](blis-frontend
 - [x] Authentication and role-based authorization
 - [x] Frontend and backend integration
 - [x] PostgreSQL database integration
-- [ ] Legal corpus preparation
+
+### Phase 3 and beyond
+
+- [ ] Prepare a versioned corpus from official Indian legal sources
+- [ ] Evaluate pgvector and section-level embeddings with PostgreSQL
 - [ ] Hybrid RAG implementation
 - [ ] Citation verification
 - [ ] Security and performance testing
@@ -266,7 +270,7 @@ Validation details are documented in [blis-frontend/VALIDATION.md](blis-frontend
 
 **Academic Year:** 2026-2027
 
-## Legal Knowledge Sources
+## Proposed legal knowledge sources
 
 - [India Code](https://www.indiacode.nic.in/)
 - [Supreme Court of India](https://www.sci.gov.in/)
