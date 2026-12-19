@@ -63,7 +63,7 @@ The platform is designed to bridge the gap between complex Indian legal provisio
 - Audit log interface.
 - Platform settings.
 
-**Note:** These interfaces currently use demonstration data. Live functionality will be connected during backend development.
+**Account milestone.** [Run BLIS and test the three roles](SETUP.md). Authentication, personal case titles, draft text, chat questions, private advocate profiles and preferences use PostgreSQL. Legal intelligence and admin records remain demonstrations. Screenshots show the earlier prototype.
 
 ## 🖥️ User Interface
 
@@ -93,7 +93,7 @@ The platform is designed to bridge the gap between complex Indian legal provisio
 | Playwright | Browser testing |
 | Git & GitHub | Version control |
 
-### Backend — Planned
+### Backend and planned legal services
 
 | Technology | Purpose |
 |---|---|
@@ -106,9 +106,9 @@ The platform is designed to bridge the gap between complex Indian legal provisio
 | LLM | Natural-language response generation |
 | RAG | Evidence-grounded legal assistance |
 | BM25 | Lexical legal document retrieval |
-| JWT / OAuth2 | Authentication and authorization |
+| Argon2id and database sessions | Password hashing and role-based access |
 
-The final backend technology selections will be confirmed during implementation.
+Python, FastAPI, PostgreSQL and database sessions are implemented. The retrieval, cache and language model components are planned.
 
 ## 🏗️ System Architecture
 
@@ -157,7 +157,7 @@ BLIS/
 │   ├── tsconfig.json
 │   └── README.md
 │
-├── blis-backend/    # Planned
+├── blis-backend/    # FastAPI, PostgreSQL, staff provisioning and tests
 │
 └── README.md
 ```
@@ -166,73 +166,7 @@ The project follows a feature-based architecture to improve maintainability, sca
 
 ## 🚀 Getting Started
 
-### Prerequisites
-
-Ensure the following software is installed:
-
-- Node.js 22 recommended
-- npm
-- Git
-- Visual Studio Code or another code editor
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/Vedant1701/BLIS.git
-```
-
-### 2. Navigate to the Frontend
-
-```bash
-cd BLIS/blis-frontend
-```
-
-### 3. Install Dependencies
-
-```bash
-npm install
-```
-
-### 4. Start the Development Server
-
-```bash
-npm run dev
-```
-
-### 5. Open the Application
-
-Visit:
-
-http://localhost:3000
-
-The citizen dashboard is the default workspace. Use the sidebar workspace selector to switch between citizen, advocate and administrator interfaces.
-
-## 🧪 Testing and Build
-
-Check TypeScript:
-
-```bash
-npm run typecheck
-```
-
-Create a production build:
-
-```bash
-npm run build
-```
-
-Start the production server:
-
-```bash
-npm start
-```
-
-Run browser tests:
-
-```bash
-npx playwright install chromium
-npm test
-```
+Follow [SETUP.md](SETUP.md) for PostgreSQL setup, both servers, staff accounts and automated tests. See [the validation record](blis-frontend/VALIDATION.md) for coverage.
 
 ## 📊 Development Status
 
@@ -248,11 +182,11 @@ npm test
 | Statutory cross-referencing | UI prototype |
 | Document drafting | Sample outlines |
 | Advocate discovery | Demo implementation |
-| Authentication | Planned |
-| FastAPI backend | Planned |
+| Authentication | Implemented for accounts and saved workspaces |
+| FastAPI backend | Implemented for accounts and saved workspaces |
 | RAG integration | Planned |
-| Database integration | Planned |
-| Frontend-backend integration | Planned |
+| Database integration | Implemented for accounts and saved workspaces |
+| Frontend-backend integration | Implemented for accounts and saved workspaces |
 | Multilingual translation | Planned |
 | Deployment | Planned |
 
@@ -263,13 +197,13 @@ npm test
 - [x] Frontend UI design
 - [x] Citizen, advocate and administrator workspaces
 - [x] Responsive frontend implementation
-- [ ] Backend API development
-- [ ] Authentication and role-based authorization
+- [x] Backend API development (account milestone)
+- [x] Authentication and role-based authorization (account milestone)
 - [ ] Legal corpus preparation
 - [ ] Hybrid RAG implementation
 - [ ] Citation verification
-- [ ] Frontend and backend integration
-- [ ] Database integration
+- [x] Frontend and backend integration (account milestone)
+- [x] Database integration (account milestone)
 - [ ] Security and performance testing
 - [ ] Production deployment
 

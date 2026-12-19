@@ -1,0 +1,303 @@
+"""BLIS account and private workspace API. Run behind the Next.js rewrite."""
+import hashlib
+import os
+import secrets
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated, Literal
+
+import psycopg
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+hasher = PasswordHasher()
+dummy_hash = hasher.hash(secrets.token_hex(32))
+cookie = "blis_session"
+ttl = 8 * 3600
+Role = Literal["citizen", "advocate", "admin"]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+def connect():
+    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=5)
+
+
+def initialize():
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(8832562)")
+        db.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf8"))
+
+
+@asynccontextmanager
+async def lifespan(app):
+    initialize()
+    yield
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    if request.method != "GET" and (
+        request.headers.get("x-blis") != "1"
+        or request.headers.get("origin") not in os.getenv(
+            "APP_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+        ).split(",")
+    ):
+        return JSONResponse({"detail": "Untrusted request."}, status_code=403)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse({"detail": "Check the required fields and their lengths."}, 422)
+
+
+@app.exception_handler(psycopg.Error)
+async def unavailable(request, exc):
+    return JSONResponse({"detail": "Database unavailable. Please retry."}, 503)
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def clean(cls, value):
+        if isinstance(value, str) and "\x00" in value:
+            raise ValueError("Invalid text")
+        return value
+
+
+class Login(Input):
+    email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("password")
+    @classmethod
+    def nonempty(cls, value):
+        if not value.strip():
+            raise ValueError("Blank password")
+        return value
+
+
+class Register(Login):
+    name: Name
+
+
+class Profile(Input):
+    name: Name
+    city: Name
+    practice: Literal["Civil law", "Consumer law", "Family law"]
+    summary: str = Field(max_length=1000)
+
+
+class Preferences(Input):
+    dark: bool
+    language: Literal["English", "Hindi", "Marathi", "Tamil", "Telugu", "Bengali"]
+
+
+class Case(Input):
+    title: Title
+
+
+class Draft(Case):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)]
+
+
+class Message(Input):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1500)]
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_user(data: Register, role: Role = "citizen"):
+    with connect() as db:
+        user = db.execute(
+            """INSERT INTO users(id,name,email,password_hash,role) VALUES (%s,%s,%s,%s,%s)
+               ON CONFLICT(email) DO NOTHING RETURNING id""",
+            (uuid.uuid4(), data.name, data.email, hasher.hash(data.password), role),
+        ).fetchone()
+        if not user:
+            raise HTTPException(409, "Email already registered. Sign in instead.")
+    return {"created": True}
+
+
+@app.get("/api/health")
+def health():
+    with connect() as db:
+        db.execute("SELECT 1 FROM users LIMIT 1")
+    return {"ok": True}
+
+
+@app.post("/api/register", status_code=201)
+def register(data: Register):
+    return create_user(data)
+
+
+@app.post("/api/login")
+def login(data: Login, request: Request, response: Response):
+    with connect() as db:
+        db.execute("DELETE FROM login_attempts WHERE until <= now()")
+        count = db.execute(
+            """INSERT INTO login_attempts VALUES (%s,1,now()+interval '10 minutes')
+               ON CONFLICT(email) DO UPDATE SET attempts=login_attempts.attempts+1
+               RETURNING attempts""", (data.email,),
+        ).fetchone()["attempts"]
+        if count > 8:
+            raise HTTPException(429, "Too many attempts. Try again in ten minutes.")
+        user = db.execute("SELECT id,password_hash,role FROM users WHERE email=%s",
+                          (data.email,)).fetchone()
+        try:
+            valid = hasher.verify(user["password_hash"] if user else dummy_hash, data.password)
+        except VerifyMismatchError:
+            valid = False
+        if valid and user:
+            token = secrets.token_urlsafe(32)
+            db.execute("DELETE FROM login_attempts WHERE email=%s", (data.email,))
+            db.execute("DELETE FROM sessions WHERE expires_at<=now() OR digest=%s",
+                       (digest(request.cookies.get(cookie, "")),))
+            db.execute("INSERT INTO sessions VALUES (%s,%s,now()+%s*interval '1 second')",
+                       (digest(token), user["id"], ttl))
+            response.set_cookie(cookie, token, max_age=ttl, httponly=True, samesite="lax",
+                                secure=os.getenv("COOKIE_SECURE", "0") == "1", path="/")
+            return {"role": user["role"]}
+    # Commit the failed attempt before raising.
+    raise HTTPException(401, "Email or password is incorrect.")
+
+
+@app.post("/api/logout")
+def logout(request: Request, response: Response):
+    with connect() as db:
+        db.execute("DELETE FROM sessions WHERE digest=%s",
+                   (digest(request.cookies.get(cookie, "")),))
+    response.delete_cookie(cookie, path="/")
+    return {"signedOut": True}
+
+
+def session(request: Request):
+    with connect() as db:
+        user = db.execute(
+            """SELECT id,name,email,role,dark,language,profile FROM users
+               JOIN sessions ON owner_id=id WHERE digest=%s AND expires_at>now()""",
+            (digest(request.cookies.get(cookie, "")),),
+        ).fetchone()
+        yield db, user
+
+
+def private(request: Request, auth=Depends(session, scope="function")):
+    user = auth[1]
+    if not user:
+        raise HTTPException(401, "Sign in to continue.")
+    if request.method != "GET" and request.headers.get("x-account") != str(user["id"]):
+        raise HTTPException(409, "Account changed. Refresh this page.")
+    return auth
+
+
+@app.get("/api/session")
+def session_status(auth=Depends(session, scope="function")):
+    return {"user": auth[1]}
+
+
+def workspace(role: Role, auth=Depends(private)):
+    if auth[1]["role"] != role:
+        raise HTTPException(403, "This workspace is restricted.")
+    return auth
+
+
+def personal(auth=Depends(workspace)):
+    if auth[1]["role"] == "admin":
+        raise HTTPException(403, "Only citizens and advocates have case files.")
+    return auth
+
+
+@app.get("/api/me")
+def me(auth=Depends(private)):
+    return auth[1]
+
+
+@app.get("/api/workspace/{role}")
+def load(auth=Depends(workspace)):
+    db, user = auth
+    owner = (user["id"],)
+    activity = db.execute(
+        "SELECT title,kind,body,'Saved' AS status FROM activity WHERE owner_id=%s ORDER BY id DESC",
+        owner,
+    ).fetchall()
+    questions = db.execute("SELECT question FROM messages WHERE owner_id=%s ORDER BY id", owner)
+    return {"user": user, "activity": activity, "questions": [r["question"] for r in questions]}
+
+
+@app.post("/api/workspace/{role}/cases", status_code=201)
+def add_case(data: Case, auth=Depends(personal)):
+    db, user = auth
+    db.execute("INSERT INTO activity(owner_id,kind,title,body) VALUES (%s,'Case',%s,'')",
+               (user["id"], data.title))
+    return {"title": data.title, "kind": "Case", "body": "", "status": "Saved"}
+
+
+@app.post("/api/workspace/{role}/drafts", status_code=201)
+def add_draft(data: Draft, auth=Depends(personal)):
+    db, user = auth
+    db.execute("INSERT INTO activity(owner_id,kind,title,body) VALUES (%s,'Draft document',%s,%s)",
+               (user["id"], data.title, data.body))
+    return {**data.model_dump(), "kind": "Draft document", "status": "Saved"}
+
+
+@app.post("/api/workspace/{role}/messages", status_code=201)
+def ask(data: Message, auth=Depends(workspace)):
+    db, user = auth
+    if user["role"] != "citizen":
+        raise HTTPException(403, "Citizen chat only.")
+    db.execute("INSERT INTO messages(owner_id,question) VALUES (%s,%s)", (user["id"], data.question))
+    return data
+
+
+@app.put("/api/workspace/{role}/preferences")
+def preferences(data: Preferences, auth=Depends(workspace)):
+    db, user = auth
+    db.execute("UPDATE users SET dark=%s,language=%s WHERE id=%s",
+               (data.dark, data.language, user["id"]))
+    return data
+
+
+@app.put("/api/workspace/{role}/profile")
+def save_profile(data: Profile, auth=Depends(workspace)):
+    db, user = auth
+    if user["role"] != "advocate":
+        raise HTTPException(403, "Advocate profile only.")
+    db.execute("UPDATE users SET profile=%s WHERE id=%s", (Jsonb(data.model_dump()), user["id"]))
+    return data
+
+
+@app.delete("/api/workspace/{role}/messages")
+def clear_questions(auth=Depends(personal)):
+    db, user = auth
+    db.execute("DELETE FROM messages WHERE owner_id=%s", (user["id"],))
+    return {"cleared": True}
+
+
+@app.delete("/api/workspace/{role}/history")
+def clear_history(auth=Depends(personal)):
+    db, user = auth
+    clear_questions(auth)
+    db.execute("DELETE FROM activity WHERE owner_id=%s", (user["id"],))
+    return {"cleared": True}

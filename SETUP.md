@@ -1,0 +1,72 @@
+# BLIS account milestone • Windows PowerShell
+
+Use Node.js 24, Python 3.12, Git and PostgreSQL 16. The two services run locally. Use fictional information only.
+
+## 1. Prepare a local database
+
+In pgAdmin, create a login role called blis with a private password and no server administration privileges. Create two databases owned by blis, named blis and blis_test. Leave the test database empty. The API creates its tables on first startup.
+
+## 2. Start the API
+
+From the repository root, run the following in PowerShell. The credential dialog asks for the local PostgreSQL password. The database URL lives in this terminal session only.
+
+```powershell
+cd blis-backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$cred = Get-Credential -UserName blis -Message "Local PostgreSQL login"
+$pw = [Uri]::EscapeDataString($cred.GetNetworkCredential().Password)
+$env:DATABASE_URL = "postgresql://blis:${pw}@127.0.0.1:5432/blis"
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Check http://127.0.0.1:8000/api/health for a true result. Keep this window open.
+
+## 3. Start the website
+
+In a second PowerShell terminal at the repository root, run
+
+```powershell
+cd blis-frontend
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000 and create a citizen account. Use at least 12 characters for the password. Sign in, add a fictional case under My cases, refresh and sign out. Sign back in and confirm the case remains. Sign in as another citizen and confirm a separate workspace.
+
+A failed connection usually means the API or PostgreSQL has stopped. Use port 3000 for Next.js and port 8000 for FastAPI. An existing .env.local can override BACKEND_API_URL at build time. APP_ORIGINS on the API defaults to http://localhost:3000 and http://127.0.0.1:3000. Use an exact comma-separated list without trailing slashes when changing origins.
+
+## 4. Optional staff accounts
+
+Stop the API with Ctrl+C in the first terminal. With the same DATABASE_URL, create staff accounts only for authorized testers. Each command prompts for a new password twice. Existing emails cannot be promoted by this command.
+
+```powershell
+.\.venv\Scripts\python.exe provision.py advocate advocate@example.test "Test Advocate"
+.\.venv\Scripts\python.exe provision.py admin admin@example.test "Test Administrator"
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+## 5. Run the automated tests
+
+Stop both servers with Ctrl+C. In the first terminal, still inside blis-backend, run
+
+```powershell
+$env:Path = "$PWD\.venv\Scripts;$env:Path"
+$env:DATABASE_URL = "postgresql://blis:${pw}@127.0.0.1:5432/blis_test"
+python -m unittest -v test_api
+cd ..\blis-frontend
+npm ci
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm test
+```
+
+Playwright starts its own API and production web server. Test accounts use generated credentials. Tests keep their records in the disposable test database. To return to development, use the blis database in step 2. The CI workflow uses a fresh database for each run.
+
+## Boundaries
+
+- Public signup creates citizens. Server-side sessions last eight hours. Sign out revokes the current token. Each user owns their cases, draft text, questions and preferences. Advocate profiles are private.
+- Saving a case stores its title only. Drafts reopen as read-only text. Chat stores questions and reconstructs sample answers. Starting a new chat asks before deleting saved questions.
+- Legal research, AI answers, document analysis, directory profiles, verification, notifications, inquiries and administrative tables remain demonstrations. Non-English language selections save a preference only.
+- This is a local academic build. Before public use, add TLS with COOKIE_SECURE=1, verified email and recovery, appropriate registration and request limits, database migration and backup procedures, privacy review and independent security testing. Keep credentials, case data and environment files out of Git.
