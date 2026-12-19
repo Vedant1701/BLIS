@@ -16,9 +16,88 @@ BLIS is an academic project for exploring Indian legal information. Citizens can
 
 **Legal answers are still examples.** The next milestone is to retrieve official legal text and verify citations. Use fictional data while testing.
 
-[Setup guide](SETUP.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
+[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
+
+## Quick Start
+
+**Windows PowerShell** · Python 3.13 · Node.js 24 · PostgreSQL 19
+
+**Already set up?** Check that PostgreSQL is running, then [start the backend](#3-start-the-backend) and [start the frontend](#4-start-the-frontend).
+
+### 1. Open the project and check PostgreSQL
+
+1. Extract the ZIP into a new folder or clone the repository. In VS Code, choose **File → Open Folder** and select the folder containing both `blis-backend` and `blis-frontend`.
+2. Stop any older BLIS servers with **Ctrl+C**. Press **Win+R**, enter `services.msc` and start `postgresql-x64-19` if it is stopped.
+3. Reuse the `blis` and `blis_test` databases on `127.0.0.1:5432`. Back up important data before upgrading. For a fresh install, [create the login and databases](SETUP.md#1-prepare-a-local-database) first.
+
+Skip `BLIS-Database.cmd` for this setup. The [optional launcher](blis-backend/POSTGRESQL.md) uses a separate database on port `55432`.
+
+### 2. Install dependencies once
+
+Open **Terminal → New Terminal** in VS Code. Choose PowerShell and run these commands from the project root.
+
+```powershell
+cd blis-backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+cd ..\blis-frontend
+npm.cmd ci
+cd ..
+```
+
+### 3. Start the backend
+
+In **Terminal 1**, start at the project root. Enter the password for the PostgreSQL role `blis` at the masked prompt. If you installed PostgreSQL elsewhere, adjust the `bin` path.
+
+```powershell
+cd blis-backend
+$env:Path = "C:\Program Files\PostgreSQL\19\bin;$env:Path"
+$env:PSYCOPG_IMPL = "python"
+$secret = Read-Host "Password for the blis database role" -AsSecureString
+```
+
+Run the next block in the same terminal. Keep `DATABASE_URL` private.
+
+```powershell
+$pw = [Uri]::EscapeDataString([System.Net.NetworkCredential]::new("", $secret).Password)
+$env:DATABASE_URL = "postgresql://blis:${pw}@127.0.0.1:5432/blis"
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Open the [API health check](http://127.0.0.1:8000/api/health). A response of `{"ok":true}` confirms that the API can reach PostgreSQL. Leave Terminal 1 running.
+
+### 4. Start the frontend
+
+Open **Terminal 2** with the **+** button. Run these commands from the project root.
+
+```powershell
+cd blis-frontend
+npm.cmd run dev
+```
+
+Open **[BLIS at localhost:3000](http://localhost:3000)**. Sign in or create a citizen account with a password of at least 12 characters. Save a fictional case under **My cases**, refresh, then sign out and back in. The case should still appear.
+
+**To stop BLIS**, press **Ctrl+C** in each terminal. Leave PostgreSQL running.
+
+<details>
+<summary>Optional checks for the Phase 3 ZIP</summary>
+
+These checks apply only to the Phase 3 package containing `PHASE3.md`. The Phase 2 assistant uses sample answers.
+
+Open **AI legal assistant** as a citizen and try the following searches. Refresh the page to confirm that saved results and citations remain visible.
+
+| Search | Expected result |
+|---|---|
+| `BNS 303` | Citation to PDF page 88 |
+| `Section 63` | A prompt to specify the Act |
+| `BSA 63` | Citation to PDF page 30 |
+
+</details>
 
 ## Portal features and previews
+
+<details>
+<summary>Citizen, advocate and administrator features</summary>
 
 ### Citizen Portal
 
@@ -53,6 +132,8 @@ BLIS is an academic project for exploring Indian legal information. Citizens can
 - Audit log interface
 - Platform settings
 
+</details>
+
 ## Current Implementation
 
 The following features use the live API and database.
@@ -66,25 +147,6 @@ The following features use the live API and database.
 
 Legal research, AI answers, document analysis, verification, notifications, inquiries and administrative records remain demonstration implementations.
 
-## Quick Start
-
-Use Git and Node.js 24. The automated tests use Python 3.12 and PostgreSQL 16. The manual Windows checks passed with Python 3.13 and PostgreSQL 19.
-
-| Database setup | Instructions |
-|---|---|
-| Existing PostgreSQL service on port 5432 | [Windows setup](SETUP.md) includes database creation, a private password prompt and the PostgreSQL 19 driver settings. |
-| Optional isolated PostgreSQL instance on port 55432 | [Local launcher](blis-backend/POSTGRESQL.md) uses separate data and credentials. It supports PostgreSQL 16–18. |
-
-Choose one setup. Start FastAPI and confirm that [the health endpoint](http://127.0.0.1:8000/api/health) returns `{"ok":true}`. Keep the API terminal open. In a second PowerShell window at the repository root, run
-
-```powershell
-cd blis-frontend
-npm ci
-npm run dev
-```
-
-Open [BLIS](http://localhost:3000), register a citizen account, and save a fictional case under **My cases**. Refresh the page and sign back in to check persistence.
-
 ## Phase 2 verification
 
 | Check | Result |
@@ -96,7 +158,8 @@ Open [BLIS](http://localhost:3000), register a citizen account, and save a ficti
 
 ## User Interface
 
-These screenshots show the earlier interface prototype.
+<details>
+<summary>View desktop and mobile screenshots from the earlier prototype</summary>
 
 ### Citizen Dashboard
 
@@ -109,6 +172,8 @@ These screenshots show the earlier interface prototype.
 ### Mobile Interface
 
 ![Mobile Dashboard](blis-frontend/docs/previews/mobile-dashboard.png)
+
+</details>
 
 ## Technology Stack
 
@@ -164,6 +229,9 @@ The architecture separates the frontend, backend, AI reasoning services and data
 
 ## Repository Structure
 
+<details>
+<summary>View the project folders and files</summary>
+
 ```text
 BLIS/
 ├── blis-frontend/
@@ -194,7 +262,7 @@ BLIS/
 └── README.md
 ```
 
-The project follows a feature-based frontend architecture to improve maintainability, scalability and modular development.
+</details>
 
 ## Development Status
 
