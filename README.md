@@ -1,4 +1,4 @@
-# # BLIS - Bharat Legal Intelligence System
+# BLIS - Bharat Legal Intelligence System
 
 **AI-Powered Legal Intelligence | Indian Legal Assistance | Retrieval-Augmented Generation**
 
