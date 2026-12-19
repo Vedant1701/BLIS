@@ -1,12 +1,18 @@
-# Validation record
+# Validation • 19 December 2026
 
-## Executed in the generation environment
+Base commit ea4452542e501016ff31e3a191d45aea15da0984. Tests ran locally on Linux with Python 3.12, PostgreSQL 16, Node 24, Next.js 16 and headless Chromium. Test data was fictional.
 
-- TypeScript transpilation (syntax diagnostics) of the 7 UI/config modules, including TSX, completed without diagnostics.
-- Chromium browser smoke test of the same transpiled UI source passed at 1440 px desktop and 390 px mobile widths. A locally available React 16 runtime with a Fragment compatibility shim and an in-memory routing adapter was used only for this offline test. The shipped repository targets React 19 and Next.js 16; neither the old runtime nor the shim is distributed.
-- Checked dashboard, sample chat input, explicit unverified evidence state, source dialog, draft generation and TXT download, saved draft activity, advocate filter, document selection preview, dark theme, advocate and admin switching, table search, admin detail dialog, mobile navigation, and mobile horizontal overflow. No uncaught page errors were recorded in this harness.
-- Desktop, chat and mobile screenshots come from the offline harness, not a production Next.js build.
+| Check | Result |
+|---|---|
+| Fresh Python environment and pip check | Passed |
+| PostgreSQL schema creation and repeat initialization | Passed |
+| Staff provisioning command for both roles | Passed |
+| API integration tests with PostgreSQL | 10 passed |
+| npm ci, strict TypeScript checks and production build | Passed |
+| Playwright against Next.js production server, FastAPI and PostgreSQL | 11 passed |
 
-## Not executed
+The API suite checks validation, duplicate emails, role restrictions, cookie attributes, password and token storage, origin checks, session expiry and revocation, login throttling, separate accounts and history deletion. The browser suite exercises registration, bad credentials, refresh, logout across tabs, all 27 role navigation entries, case titles, draft editing and TXT download, question history, evidence labels, filters, private profile saving, mobile preferences, error handling and retry.
 
-npm registry access was unavailable in the generation environment. `npm install`, full strict type checking with React/Next type declarations, Tailwind processing, Next.js build/SSR/hydration/routing and the repository's Playwright suite could not be executed. There is no package lockfile yet. Run the README commands with internet access, commit the resulting lockfile, and fix any framework integration issues before deployment. No accessibility audit, security audit or backend integration testing has been performed.
+Browser tests validate the behavior of the sample legal tools only. They do not establish legal accuracy. HTTP failures for the two retry scenarios were simulated. No production deployment, hosted GitHub Actions run, Windows execution, independent security review, accessibility audit or load test was performed. The Python test client emits a non-fatal httpx deprecation warning.
+
+See [SETUP.md](../SETUP.md) for repeatable steps. Use a disposable database ending in _test.

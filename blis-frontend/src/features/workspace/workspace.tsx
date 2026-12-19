@@ -1,21 +1,794 @@
-'use client';
-import React from 'react';
-import {navigation,Role,Route,roleLabels,routeHref} from '@/config/navigation';
-import {Badge,Button,Icon,Notice,Panel} from '@/shared/ui';
-import {ChatScreen,ChatMessage,demoAnswer,SourceContent} from '@/features/legal-chat';
-import {DraftingScreen,ResearchScreen,RightsScreen,UploadScreen} from '@/features/legal-tools';
-import {AdvocatesScreen} from '@/features/advocates';
-import {Activity,ActivityList,CasesScreen,initialActivity,ProfileScreen,SettingsScreen,TableScreen} from '@/features/account';
-const tools=[{id:'chat',icon:'chat',title:'AI legal assistant',desc:'Ask questions in plain language and inspect source information.',color:'blue'},{id:'statutory-mapping',icon:'swap',title:'Statutory mapping',desc:'Explore legacy and newer Indian statute families.',color:'purple'},{id:'precedents',icon:'search',title:'Precedent search',desc:'Discover the semantic legal research workflow.',color:'teal'},{id:'drafting',icon:'pen',title:'Document drafting',desc:'Prepare a preliminary document outline.',color:'gold'},{id:'judgments',icon:'book',title:'Judgment summary',desc:'Preview facts, legal issues and decisions.',color:'purple'},{id:'advocates',icon:'users',title:'Find an advocate',desc:'Explore a sample directory by city and expertise.',color:'teal'}];
-type Modal={title:string;body:string;source?:boolean};type State={route:Route;messages:ChatMessage[];activity:Activity[];mobile:boolean;dark:boolean;language:string;modal:Modal|null;toast:string;search:string;searchOpen:boolean;roleOpen:boolean;authOpen:boolean;name:string};
-export class Workspace extends React.Component<{initialRoute:Route;navigate:(href:string)=>void},State>{state:State={route:this.props.initialRoute,messages:[],activity:[...initialActivity],mobile:false,dark:false,language:'English',modal:null,toast:'',search:'',searchOpen:false,roleOpen:false,authOpen:false,name:'Guest'};private toastTimer:ReturnType<typeof setTimeout>|undefined;private modalElement:HTMLDialogElement|null=null; private setModalRef=(element:HTMLDialogElement|null)=>{this.modalElement=element;};componentDidMount(){window.addEventListener('keydown',this.key);}
-componentWillUnmount(){window.removeEventListener('keydown',this.key);clearTimeout(this.toastTimer);}
-componentDidUpdate(prev:Readonly<{initialRoute:Route;navigate:(href:string)=>void}>,old:Readonly<State>){if(prev.initialRoute.role!==this.props.initialRoute.role||prev.initialRoute.page!==this.props.initialRoute.page){this.setState({route:this.props.initialRoute,mobile:false,searchOpen:false,roleOpen:false});}const dialog=this.modalElement;if(dialog){if((this.state.modal||this.state.authOpen)&&!dialog.open)dialog.showModal();else if(!this.state.modal&&!this.state.authOpen&&dialog.open)dialog.close();}}
-key=(e:KeyboardEvent)=>{if(e.key==='Escape')this.setState({modal:null,searchOpen:false,roleOpen:false,mobile:false,authOpen:false});};
-go=(page:string,role:Role=this.state.route.role)=>{this.setState({route:{role,page},mobile:false,searchOpen:false,roleOpen:false,search:''});this.props.navigate(routeHref(role,page));};
-notify=(toast:string)=>{clearTimeout(this.toastTimer);this.setState({toast});this.toastTimer=setTimeout(()=>this.setState({toast:''}),3500);};
-open=(title:string,body:string)=>this.setState({modal:{title,body}});add=(title:string,kind:string)=>{this.setState(s=>({activity:[{title,kind,status:'Local demo'},...s.activity]}));this.notify('Added to demo activity');};
-link=(page:string,label:React.ReactNode,className:string='text-link',role:Role=this.state.route.role)=> <a className={className} href={routeHref(role,page)} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();this.go(page,role);}}}>{label}</a>;
-dashboard(){const {role}=this.state.route;const citizen=role==='citizen';const primary=role==='advocate'?'research':role==='admin'?'users':'chat';const current=citizen?tools:navigation[role].filter(x=>x.id!=='dashboard'&&x.id!=='settings').slice(0,6).map(x=>({id:x.id,icon:x.icon,title:x.label,desc:'Explore the '+x.label.toLowerCase()+' workspace.',color:'blue'}));return <><header className="welcome"><div><div className="eyebrow"><span className="live-dot"/> {roleLabels[role].toUpperCase()} WORKSPACE</div><h1>Welcome{this.state.name==='Guest'?' to BLIS':`, ${this.state.name}`}.</h1><p>{citizen?'Understand your rights. Find your next step.':role==='advocate'?'Research, organize and prepare with confidence.':'Manage the legal information workspace.'}</p></div><Badge tone="blue"><Icon name="shield" size={15}/> Academic prototype</Badge></header><section className="hero"><div className="hero-copy"><div className="hero-kicker"><Icon name="spark" size={16}/> {citizen?'LEGAL INFORMATION, SIMPLIFIED':'BLIS PROFESSIONAL WORKSPACE'}</div><h2>{citizen?<>The law, made<br/>more accessible.</>:role==='advocate'?<>A smarter legal<br/>research workspace.</>:<>Governance with<br/>clarity and control.</>}</h2><p>{citizen?'Explore legal information, prepare preliminary documents and find the right resources — all in one place.':'Explore dedicated tools and structured workflows in a single, accessible interface.'}</p>{this.link(primary,<>{citizen?'Ask a legal question':role==='advocate'?'Start legal research':'Manage users'} <Icon name="arrow" size={19}/></>,'btn hero-button')}</div><div className="hero-art" aria-hidden="true"><div className="orbit one"/><div className="orbit two"/><div className="orbit three"/><div className="hero-scale"><Icon name="scale" size={128}/></div><div className="orbit-tag tag-top"><Icon name="book" size={16}/> Legal sources</div><div className="orbit-tag tag-bottom"><Icon name="shield" size={16}/> Evidence-first</div></div></section><div className="stats-grid">{(citizen?[['chat','Questions sent',String(this.state.messages.length)],['folder','Activity records',String(this.state.activity.length)],['file','Drafting tools','4']]:role==='advocate'?[['folder','Activity records',String(this.state.activity.length)],['chat','Sample inquiries','2'],['book','Research tools','3']]:[['users','Sample accounts','3'],['shield','Sample reviews','2'],['book','Source types','3']]).map(([icon,title,value])=><div key={title} className="stat"><span className="icon-tile"><Icon name={icon}/></span><div><small>{title}</small><strong>{value}</strong></div><span className="stat-note">Demo</span></div>)}</div><div className="section-head dashboard-section"><div><h2>{citizen?'Explore legal tools':'Explore your workspace'}</h2><p className="muted">Choose a tool to get started.</p></div></div><div className="card-grid">{current.map(x=><a className="tool-card" key={x.id} href={routeHref(role,x.id)} onClick={e=>{e.preventDefault();this.go(x.id);}}><div className="section-head"><span className={'icon-tile '+x.color}><Icon name={x.icon} size={23}/></span><Icon name="arrow" size={19}/></div><h3>{x.title}</h3><p>{x.desc}</p></a>)}</div>{role!=='admin'&&<Panel className="activity-panel"><div className="section-head"><div><h2>Recent activity</h2><p className="muted">Your current demo workspace.</p></div>{this.link('cases',<>View all <Icon name="arrow" size={16}/></>)}</div><ActivityList items={this.state.activity.slice(0,3)} onSelect={this.open}/></Panel>}<Notice>BLIS provides educational information, not formal legal representation. This academic prototype uses illustrative data.</Notice></>}
-screen(){const {page,role}=this.state.route;switch(page){case 'dashboard':return this.dashboard();case 'chat':return <ChatScreen messages={this.state.messages} onSend={q=>{this.setState(s=>({messages:[...s.messages,demoAnswer(q)]}));}} onClear={()=>this.setState({messages:[]})} onSource={()=>this.setState({modal:{title:'Source information',body:'',source:true}})}/>;case 'drafting':return <DraftingScreen onSaved={x=>this.add(x,'Draft document')}/>;case 'judgments':case 'documents':return <UploadScreen key={page} kind={page}/>;case 'statutory-mapping':case 'precedents':case 'research':return <ResearchScreen key={page} mapping={page==='statutory-mapping'}/>;case 'rights':return <RightsScreen onSelect={this.open}/>;case 'advocates':return <AdvocatesScreen onProfile={this.open}/>;case 'cases':return <CasesScreen items={this.state.activity} onSelect={this.open} onAdd={x=>this.add(x,'Sample case')}/>;case 'settings':return <SettingsScreen role={role} language={this.state.language} theme={this.state.dark} onLanguage={language=>{this.setState({language});this.notify(language==='English'?'English selected':'Preference set; translation not available in demo');}} onTheme={dark=>this.setState({dark})} onReset={()=>{this.setState({messages:[],activity:[]});this.notify('Demo data cleared');}}/>;case 'profile':return <ProfileScreen onSave={()=>this.notify('Profile save previewed; no data persisted')}/>;default:return <TableScreen key={page} page={page} onSelect={this.open}/>;}}
-render(){const {role,page}=this.state.route;const items=navigation[role];const groups=Array.from(new Set(items.map(x=>x.group)));const found=items.filter(x=>x.label.toLowerCase().includes(this.state.search.toLowerCase()));return <div className={'workspace '+(this.state.dark?'dark-mode':'')}><a href="#main" className="skip-link">Skip to content</a>{this.state.mobile&&<button aria-label="Close navigation overlay" className="mobile-overlay" onClick={()=>this.setState({mobile:false})}/>}<aside className={'sidebar '+(this.state.mobile?'mobile-open':'')}><a href={routeHref(role,'dashboard')} className="brand" onClick={e=>{e.preventDefault();this.go('dashboard');}}><span className="brand-mark"><Icon name="scale" size={27}/></span><span><strong>BLIS<span>.</span></strong><small>BHARAT LEGAL INTELLIGENCE</small></span></a><div className="workspace-label"><span className="role-indicator"/><div><b>{roleLabels[role]} workspace</b><small>Demo access</small></div><button className="icon-btn" aria-label="Change workspace role" onClick={()=>this.setState(s=>({roleOpen:!s.roleOpen}))}><Icon name="down" size={17}/></button></div>{this.state.roleOpen&&<div className="role-menu">{(Object.keys(roleLabels) as Role[]).map(r=><button key={r} onClick={()=>this.go('dashboard',r)}>{roleLabels[r]} {r===role&&<Icon name="check" size={16}/>}</button>)}</div>}<nav aria-label="Main navigation">{groups.map(g=><div className="nav-group" key={g}><div className="nav-label">{g}</div>{items.filter(x=>x.group===g).map(x=><a key={x.id} href={routeHref(role,x.id)} aria-current={x.id===page?'page':undefined} className={'nav-link '+(x.id===page?'active':'')} onClick={e=>{e.preventDefault();this.go(x.id);}}><Icon name={x.icon} size={19}/><span>{x.label}</span>{x.id===page&&<span className="nav-dot"/>}</a>)}</div>)}</nav><div className="sidebar-bottom"><div className="help-box"><Icon name="shield" size={20}/><div><b>Privacy-first design</b><small>Use fictional information only.</small></div></div><button className="account" onClick={()=>this.setState({authOpen:true})}><span className="avatar">{this.state.name.slice(0,1).toUpperCase()}</span><span><b>{this.state.name==='Guest'?'Demo guest':this.state.name}</b><small>Preview sign in</small></span><Icon name="chevron" size={16}/></button></div></aside><div className="main-shell"><header className="topbar"><button className="icon-btn mobile-toggle" aria-label="Open navigation" onClick={()=>this.setState({mobile:true})}><Icon name="menu"/></button><div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={15}/><b>{items.find(x=>x.id===page)?.label}</b></div><div className="top-actions"><div className="global-search"><button className="global-search-button" onClick={()=>this.setState(s=>({searchOpen:!s.searchOpen}))}><Icon name="search" size={19}/><span>Find a tool</span><kbd>Search</kbd></button>{this.state.searchOpen&&<div className="search-popover"><input autoFocus aria-label="Search tools" placeholder="Search tools…" value={this.state.search} onChange={e=>this.setState({search:e.target.value})}/>{found.map(x=><button key={x.id} onClick={()=>this.go(x.id)}><Icon name={x.icon} size={17}/>{x.label}</button>)}{!found.length&&<p>No matching tools</p>}</div>}</div><button className="icon-btn language-button" aria-label="Language settings" onClick={()=>this.go('settings')}><Icon name="globe" size={21}/><span>EN</span></button><button className="icon-btn notification" aria-label="Notifications" onClick={()=>this.open('Notifications','No live notifications. You are viewing an academic demonstration.') }><Icon name="bell" size={21}/><i/></button><span className="top-separator"/><button className="avatar top-avatar" aria-label="Demo account" onClick={()=>this.setState({authOpen:true})}>{this.state.name.slice(0,1).toUpperCase()}</button></div></header><main id="main" className={'main-content '+(page==='chat'?'chat-page':'')}>{this.screen()}<footer className="footer"><span>© BLIS · Academic prototype</span><button onClick={()=>this.open('About BLIS','Bharat Legal Intelligence System is an academic legal-information prototype. This frontend does not provide legal advice or connect to live services.')}>About & disclaimer</button></footer></main></div>{this.state.toast&&<div role="status" className="toast"><Icon name="check" size={19}/>{this.state.toast}</div>}<dialog ref={this.setModalRef} className="modal" onCancel={()=>this.setState({modal:null,authOpen:false})}><div className="modal-inner"><div className="section-head"><h2>{this.state.authOpen?'Demo account':this.state.modal?.title}</h2><button className="icon-btn" aria-label="Close dialog" onClick={()=>this.setState({modal:null,authOpen:false})}><Icon name="close"/></button></div>{this.state.authOpen?<><p>Choose a fictional display name to personalize this session. No authentication is performed.</p><form className="form" onSubmit={e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get('name')).trim();if(name){this.setState({name,authOpen:false});this.notify('Demo account updated');}}}><label>Display name<input name="name" required maxLength={40} placeholder="Demo name"/></label><Button type="submit">Continue in demo</Button></form><Button kind="secondary" onClick={()=>{this.setState({name:'Guest',authOpen:false,messages:[],activity:[]});this.notify('Demo session cleared');}}>Reset demo account</Button></>:this.state.modal?.source?<SourceContent/>:<p>{this.state.modal?.body}</p>}</div></dialog></div>}}
+"use client";
+import React from "react";
+import {
+  navigation,
+  Role,
+  Route,
+  roleLabels,
+  routeHref,
+} from "@/config/navigation";
+import { Badge, Button, Icon, Notice, Panel } from "@/shared/ui";
+import {
+  ChatScreen,
+  ChatMessage,
+  demoAnswer,
+  SourceContent,
+} from "@/features/legal-chat";
+import {
+  DraftingScreen,
+  ResearchScreen,
+  RightsScreen,
+  UploadScreen,
+} from "@/features/legal-tools";
+import { AdvocatesScreen } from "@/features/advocates";
+import {
+  Activity,
+  ActivityList,
+  CasesScreen,
+  ProfileScreen,
+  SettingsScreen,
+  TableScreen,
+} from "@/features/account";
+import { api, ApiError, type Snapshot, type Profile } from "./api";
+const tools = [
+  {
+    id: "chat",
+    icon: "chat",
+    title: "AI legal assistant",
+    desc: "Ask questions in plain language and inspect source information.",
+    color: "blue",
+  },
+  {
+    id: "statutory-mapping",
+    icon: "swap",
+    title: "Statutory mapping",
+    desc: "Explore legacy and newer Indian statute families.",
+    color: "purple",
+  },
+  {
+    id: "precedents",
+    icon: "search",
+    title: "Precedent search",
+    desc: "Discover the semantic legal research workflow.",
+    color: "teal",
+  },
+  {
+    id: "drafting",
+    icon: "pen",
+    title: "Document drafting",
+    desc: "Prepare a preliminary document outline.",
+    color: "gold",
+  },
+  {
+    id: "judgments",
+    icon: "book",
+    title: "Judgment summary",
+    desc: "Preview facts, legal issues and decisions.",
+    color: "purple",
+  },
+  {
+    id: "advocates",
+    icon: "users",
+    title: "Find an advocate",
+    desc: "Explore a sample directory by city and expertise.",
+    color: "teal",
+  },
+];
+type Modal = { title: string; body: string; source?: boolean };
+type State = {
+  route: Route;
+  messages: ChatMessage[];
+  activity: Activity[];
+  mobile: boolean;
+  dark: boolean;
+  language: string;
+  modal: Modal | null;
+  toast: string;
+  failed: boolean;
+  search: string;
+  searchOpen: boolean;
+  profile: Profile | null;
+  authOpen: boolean;
+  name: string;
+};
+export class Workspace extends React.Component<
+  {
+    initial: Snapshot;
+    expired: () => void;
+    initialRoute: Route;
+    navigate: (href: string) => void;
+  },
+  State
+> {
+  state: State = {
+    route: this.props.initialRoute,
+    messages: this.props.initial.questions.map(demoAnswer),
+    activity: this.props.initial.activity,
+    mobile: false,
+    dark: this.props.initial.user.dark,
+    language: this.props.initial.user.language,
+    modal: null,
+    toast: "",
+    failed: false,
+    search: "",
+    searchOpen: false,
+    authOpen: false,
+    name: this.props.initial.user.name,
+    profile: this.props.initial.user.profile,
+  };
+  private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  private modalElement: HTMLDialogElement | null = null;
+  private setModalRef = (element: HTMLDialogElement | null) => {
+    this.modalElement = element;
+  };
+  componentDidMount() {
+    window.addEventListener("keydown", this.key);
+  }
+  componentWillUnmount() {
+    window.removeEventListener("keydown", this.key);
+    clearTimeout(this.toastTimer);
+  }
+  componentDidUpdate(
+    prev: Readonly<{ initialRoute: Route; navigate: (href: string) => void }>,
+    old: Readonly<State>,
+  ) {
+    if (
+      prev.initialRoute.role !== this.props.initialRoute.role ||
+      prev.initialRoute.page !== this.props.initialRoute.page
+    ) {
+      this.setState({
+        route: this.props.initialRoute,
+        mobile: false,
+        searchOpen: false,
+      });
+    }
+    const dialog = this.modalElement;
+    if (dialog) {
+      if ((this.state.modal || this.state.authOpen) && !dialog.open)
+        dialog.showModal();
+      else if (!this.state.modal && !this.state.authOpen && dialog.open)
+        dialog.close();
+    }
+  }
+  key = (e: KeyboardEvent) => {
+    if (e.key === "Escape")
+      this.setState({
+        modal: null,
+        searchOpen: false,
+        mobile: false,
+        authOpen: false,
+      });
+  };
+  go = (page: string, role: Role = this.state.route.role) => {
+    this.setState({
+      route: { role, page },
+      mobile: false,
+      searchOpen: false,
+      search: "",
+    });
+    this.props.navigate(routeHref(role, page));
+  };
+  notify = (toast: string, failed = false) => {
+    clearTimeout(this.toastTimer);
+    this.setState({ toast, failed });
+    this.toastTimer = setTimeout(() => this.setState({ toast: "" }), 3500);
+  };
+  open = (title: string, body: string) =>
+    this.setState({ modal: { title, body } });
+  private pending = false;
+  private async save<T>(
+    path: string,
+    method: string,
+    body: unknown,
+    commit: (data: T) => void,
+    success: string,
+  ) {
+    if (this.pending) {
+      this.notify("Please wait for the previous save.", true);
+      return false;
+    }
+    this.pending = true;
+    try {
+      const user = this.props.initial.user;
+      const data = await api<T>(
+        "workspace/" + user.role + "/" + path,
+        method,
+        body,
+        user.id,
+      );
+      commit(data);
+      this.notify(success);
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) this.props.expired();
+      else this.notify((e as Error).message, true);
+      return false;
+    } finally {
+      this.pending = false;
+    }
+  }
+  add = (title: string, body?: string) =>
+    this.save<Activity>(
+      body === undefined ? "cases" : "drafts",
+      "POST",
+      { title, body },
+      (item) => this.setState((s) => ({ activity: [item, ...s.activity] })),
+      "Saved to your account",
+    );
+  preferences = (dark: boolean, language: string) =>
+    this.save<{ dark: boolean; language: string }>(
+      "preferences",
+      "PUT",
+      { dark, language },
+      (prefs) => this.setState(prefs),
+      "Preferences saved",
+    );
+  signOut = async () => {
+    try {
+      await api("logout", "POST");
+      this.props.expired();
+    } catch {
+      this.setState({ authOpen: false });
+      this.notify("Sign out failed. Please retry.", true);
+    }
+  };
+  link = (
+    page: string,
+    label: React.ReactNode,
+    className: string = "text-link",
+    role: Role = this.state.route.role,
+  ) => (
+    <a
+      className={className}
+      href={routeHref(role, page)}
+      onClick={(e) => {
+        if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          this.go(page, role);
+        }
+      }}
+    >
+      {label}
+    </a>
+  );
+  dashboard() {
+    const { role } = this.state.route;
+    const citizen = role === "citizen";
+    const primary =
+      role === "advocate" ? "research" : role === "admin" ? "users" : "chat";
+    const current = citizen
+      ? tools
+      : navigation[role]
+          .filter((x) => x.id !== "dashboard" && x.id !== "settings")
+          .slice(0, 6)
+          .map((x) => ({
+            id: x.id,
+            icon: x.icon,
+            title: x.label,
+            desc: "Explore the " + x.label.toLowerCase() + " workspace.",
+            color: "blue",
+          }));
+    return (
+      <>
+        <header className="welcome">
+          <div>
+            <div className="eyebrow">
+              <span className="live-dot" /> {roleLabels[role].toUpperCase()}{" "}
+              WORKSPACE
+            </div>
+            <h1>Welcome, {this.state.name}.</h1>
+            <p>
+              {citizen
+                ? "Understand your rights. Find your next step."
+                : role === "advocate"
+                  ? "Research, organize and prepare with confidence."
+                  : "Manage the legal information workspace."}
+            </p>
+          </div>
+          <Badge tone="blue">
+            <Icon name="shield" size={15} /> Academic prototype
+          </Badge>
+        </header>
+        <section className="hero">
+          <div className="hero-copy">
+            <div className="hero-kicker">
+              <Icon name="spark" size={16} />{" "}
+              {citizen
+                ? "LEGAL INFORMATION, SIMPLIFIED"
+                : "BLIS PROFESSIONAL WORKSPACE"}
+            </div>
+            <h2>
+              {citizen ? (
+                <>
+                  The law, made
+                  <br />
+                  more accessible.
+                </>
+              ) : role === "advocate" ? (
+                <>
+                  A smarter legal
+                  <br />
+                  research workspace.
+                </>
+              ) : (
+                <>
+                  Governance with
+                  <br />
+                  clarity and control.
+                </>
+              )}
+            </h2>
+            <p>
+              {citizen
+                ? "Explore legal information, prepare preliminary documents and find the right resources — all in one place."
+                : "Explore dedicated tools and structured workflows in a single, accessible interface."}
+            </p>
+            {this.link(
+              primary,
+              <>
+                {citizen
+                  ? "Ask a legal question"
+                  : role === "advocate"
+                    ? "Start legal research"
+                    : "Manage users"}{" "}
+                <Icon name="arrow" size={19} />
+              </>,
+              "btn hero-button",
+            )}
+          </div>
+          <div className="hero-art" aria-hidden="true">
+            <div className="orbit one" />
+            <div className="orbit two" />
+            <div className="orbit three" />
+            <div className="hero-scale">
+              <Icon name="scale" size={128} />
+            </div>
+            <div className="orbit-tag tag-top">
+              <Icon name="book" size={16} /> Legal sources
+            </div>
+            <div className="orbit-tag tag-bottom">
+              <Icon name="shield" size={16} /> Evidence-first
+            </div>
+          </div>
+        </section>
+        <div className="stats-grid">
+          {(citizen
+            ? [
+                ["chat", "Questions sent", String(this.state.messages.length)],
+                [
+                  "folder",
+                  "Activity records",
+                  String(this.state.activity.length),
+                ],
+                ["file", "Drafting tools", "4"],
+              ]
+            : role === "advocate"
+              ? [
+                  [
+                    "folder",
+                    "Activity records",
+                    String(this.state.activity.length),
+                  ],
+                  ["chat", "Sample inquiries", "2"],
+                  ["book", "Research tools", "3"],
+                ]
+              : [
+                  ["users", "Sample accounts", "3"],
+                  ["shield", "Sample reviews", "2"],
+                  ["book", "Source types", "3"],
+                ]
+          ).map(([icon, title, value]) => (
+            <div key={title} className="stat">
+              <span className="icon-tile">
+                <Icon name={icon} />
+              </span>
+              <div>
+                <small>{title}</small>
+                <strong>{value}</strong>
+              </div>
+              {role === "admin" && <span className="stat-note">Demo</span>}
+            </div>
+          ))}
+        </div>
+        <div className="section-head dashboard-section">
+          <div>
+            <h2>
+              {citizen ? "Explore legal tools" : "Explore your workspace"}
+            </h2>
+            <p className="muted">Choose a tool to get started.</p>
+          </div>
+        </div>
+        <div className="card-grid">
+          {current.map((x) => (
+            <a
+              className="tool-card"
+              key={x.id}
+              href={routeHref(role, x.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                this.go(x.id);
+              }}
+            >
+              <div className="section-head">
+                <span className={"icon-tile " + x.color}>
+                  <Icon name={x.icon} size={23} />
+                </span>
+                <Icon name="arrow" size={19} />
+              </div>
+              <h3>{x.title}</h3>
+              <p>{x.desc}</p>
+            </a>
+          ))}
+        </div>
+        {role !== "admin" && (
+          <Panel className="activity-panel">
+            <div className="section-head">
+              <div>
+                <h2>Recent activity</h2>
+                <p className="muted">Your saved cases and drafts.</p>
+              </div>
+              {this.link(
+                "cases",
+                <>
+                  View all <Icon name="arrow" size={16} />
+                </>,
+              )}
+            </div>
+            <ActivityList
+              items={this.state.activity.slice(0, 3)}
+              onSelect={this.open}
+            />
+          </Panel>
+        )}
+        <Notice>
+          BLIS provides educational information, not formal legal
+          representation. This academic prototype uses illustrative data.
+        </Notice>
+      </>
+    );
+  }
+  screen() {
+    const { page, role } = this.state.route;
+    switch (page) {
+      case "dashboard":
+        return this.dashboard();
+      case "chat":
+        return (
+          <ChatScreen
+            messages={this.state.messages}
+            onSend={(q) =>
+              this.save<{ question: string }>(
+                "messages",
+                "POST",
+                { question: q },
+                (data) =>
+                  this.setState((s) => ({
+                    messages: [...s.messages, demoAnswer(data.question)],
+                  })),
+                "Question saved",
+              )
+            }
+            onClear={() => {
+              if (
+                this.state.messages.length &&
+                window.confirm("Delete the saved chat and start again?")
+              )
+                void this.save(
+                  "messages",
+                  "DELETE",
+                  undefined,
+                  () => this.setState({ messages: [] }),
+                  "Chat cleared",
+                );
+            }}
+            onSource={() =>
+              this.setState({
+                modal: { title: "Source information", body: "", source: true },
+              })
+            }
+          />
+        );
+      case "drafting":
+        return <DraftingScreen onSaved={this.add} />;
+      case "judgments":
+      case "documents":
+        return <UploadScreen key={page} kind={page} />;
+      case "statutory-mapping":
+      case "precedents":
+      case "research":
+        return (
+          <ResearchScreen key={page} mapping={page === "statutory-mapping"} />
+        );
+      case "rights":
+        return <RightsScreen onSelect={this.open} />;
+      case "advocates":
+        return <AdvocatesScreen onProfile={this.open} />;
+      case "cases":
+        return (
+          <CasesScreen
+            items={this.state.activity}
+            onSelect={this.open}
+            onAdd={this.add}
+          />
+        );
+      case "settings":
+        return (
+          <SettingsScreen
+            role={role}
+            language={this.state.language}
+            theme={this.state.dark}
+            onLanguage={(language) =>
+              this.preferences(this.state.dark, language)
+            }
+            onTheme={(dark) => this.preferences(dark, this.state.language)}
+            onReset={() => {
+              if (
+                window.confirm(
+                  "Permanently delete your saved cases, drafts and chat?",
+                )
+              )
+                void this.save(
+                  "history",
+                  "DELETE",
+                  undefined,
+                  () => this.setState({ messages: [], activity: [] }),
+                  "History cleared",
+                );
+            }}
+          />
+        );
+      case "profile":
+        return (
+          <ProfileScreen
+            profile={this.state.profile}
+            name={this.state.name}
+            onSave={(data) =>
+              this.save<Profile>(
+                "profile",
+                "PUT",
+                data,
+                (profile) => this.setState({ profile }),
+                "Profile saved",
+              )
+            }
+          />
+        );
+      default:
+        return <TableScreen key={page} page={page} onSelect={this.open} />;
+    }
+  }
+  render() {
+    const { role, page } = this.state.route;
+    const items = navigation[role];
+    const groups = Array.from(new Set(items.map((x) => x.group)));
+    const found = items.filter((x) =>
+      x.label.toLowerCase().includes(this.state.search.toLowerCase()),
+    );
+    return (
+      <div className={"workspace " + (this.state.dark ? "dark-mode" : "")}>
+        <a href="#main" className="skip-link">
+          Skip to content
+        </a>
+        {this.state.mobile && (
+          <button
+            aria-label="Close navigation overlay"
+            className="mobile-overlay"
+            onClick={() => this.setState({ mobile: false })}
+          />
+        )}
+        <aside
+          className={"sidebar " + (this.state.mobile ? "mobile-open" : "")}
+        >
+          <a
+            href={routeHref(role, "dashboard")}
+            className="brand"
+            onClick={(e) => {
+              e.preventDefault();
+              this.go("dashboard");
+            }}
+          >
+            <span className="brand-mark">
+              <Icon name="scale" size={27} />
+            </span>
+            <span>
+              <strong>
+                BLIS<span>.</span>
+              </strong>
+              <small>BHARAT LEGAL INTELLIGENCE</small>
+            </span>
+          </a>
+          <div className="workspace-label">
+            <span className="role-indicator" />
+            <div>
+              <b>{roleLabels[role]} workspace</b>
+              <small>Signed in</small>
+            </div>
+          </div>
+          <nav aria-label="Main navigation">
+            {groups.map((g) => (
+              <div className="nav-group" key={g}>
+                <div className="nav-label">{g}</div>
+                {items
+                  .filter((x) => x.group === g)
+                  .map((x) => (
+                    <a
+                      key={x.id}
+                      href={routeHref(role, x.id)}
+                      aria-current={x.id === page ? "page" : undefined}
+                      className={"nav-link " + (x.id === page ? "active" : "")}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        this.go(x.id);
+                      }}
+                    >
+                      <Icon name={x.icon} size={19} />
+                      <span>{x.label}</span>
+                      {x.id === page && <span className="nav-dot" />}
+                    </a>
+                  ))}
+              </div>
+            ))}
+          </nav>
+          <div className="sidebar-bottom">
+            <div className="help-box">
+              <Icon name="shield" size={20} />
+              <div>
+                <b>Privacy-first design</b>
+                <small>Use fictional information only.</small>
+              </div>
+            </div>
+            <button
+              className="account"
+              onClick={() => this.setState({ authOpen: true })}
+            >
+              <span className="avatar">
+                {this.state.name.slice(0, 1).toUpperCase()}
+              </span>
+              <span>
+                <b>{this.state.name}</b>
+                <small>Account settings</small>
+              </span>
+              <Icon name="chevron" size={16} />
+            </button>
+          </div>
+        </aside>
+        <div className="main-shell">
+          <header className="topbar">
+            <button
+              className="icon-btn mobile-toggle"
+              aria-label="Open navigation"
+              onClick={() => this.setState({ mobile: true })}
+            >
+              <Icon name="menu" />
+            </button>
+            <div className="breadcrumbs">
+              <span>Workspace</span>
+              <Icon name="chevron" size={15} />
+              <b>{items.find((x) => x.id === page)?.label}</b>
+            </div>
+            <div className="top-actions">
+              <div className="global-search">
+                <button
+                  className="global-search-button"
+                  onClick={() =>
+                    this.setState((s) => ({ searchOpen: !s.searchOpen }))
+                  }
+                >
+                  <Icon name="search" size={19} />
+                  <span>Find a tool</span>
+                  <kbd>Search</kbd>
+                </button>
+                {this.state.searchOpen && (
+                  <div className="search-popover">
+                    <input
+                      autoFocus
+                      aria-label="Search tools"
+                      placeholder="Search tools…"
+                      value={this.state.search}
+                      onChange={(e) =>
+                        this.setState({ search: e.target.value })
+                      }
+                    />
+                    {found.map((x) => (
+                      <button key={x.id} onClick={() => this.go(x.id)}>
+                        <Icon name={x.icon} size={17} />
+                        {x.label}
+                      </button>
+                    ))}
+                    {!found.length && <p>No matching tools</p>}
+                  </div>
+                )}
+              </div>
+              <button
+                className="icon-btn language-button"
+                aria-label="Language settings"
+                onClick={() => this.go("settings")}
+              >
+                <Icon name="globe" size={21} />
+                <span>EN</span>
+              </button>
+              <button
+                className="icon-btn notification"
+                aria-label="Notifications"
+                onClick={() =>
+                  this.open(
+                    "Notifications",
+                    "No live notifications. You are viewing an academic demonstration.",
+                  )
+                }
+              >
+                <Icon name="bell" size={21} />
+                <i />
+              </button>
+              <span className="top-separator" />
+              <button
+                className="avatar top-avatar"
+                aria-label="My account"
+                onClick={() => this.setState({ authOpen: true })}
+              >
+                {this.state.name.slice(0, 1).toUpperCase()}
+              </button>
+            </div>
+          </header>
+          <main
+            id="main"
+            className={"main-content " + (page === "chat" ? "chat-page" : "")}
+          >
+            {this.screen()}
+            <footer className="footer">
+              <span>© BLIS · Academic prototype</span>
+              <button
+                onClick={() =>
+                  this.open(
+                    "About BLIS",
+                    "Bharat Legal Intelligence System is an academic legal-information prototype. Legal answers are examples. Only use fictional case data.",
+                  )
+                }
+              >
+                About & disclaimer
+              </button>
+            </footer>
+          </main>
+        </div>
+        {this.state.toast && (
+          <div role="status" className="toast">
+            <Icon name={this.state.failed ? "info" : "check"} size={19} />
+            {this.state.toast}
+          </div>
+        )}
+        <dialog
+          ref={this.setModalRef}
+          className="modal"
+          onCancel={() => this.setState({ modal: null, authOpen: false })}
+        >
+          <div className="modal-inner">
+            <div className="section-head">
+              <h2>
+                {this.state.authOpen ? "My account" : this.state.modal?.title}
+              </h2>
+              <button
+                className="icon-btn"
+                aria-label="Close dialog"
+                onClick={() => this.setState({ modal: null, authOpen: false })}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+            {this.state.authOpen ? (
+              <>
+                <p>
+                  {this.props.initial.user.email} · {roleLabels[role]}
+                </p>
+                <Button onClick={this.signOut}>Sign out</Button>
+              </>
+            ) : this.state.modal?.source ? (
+              <SourceContent />
+            ) : (
+              <p>{this.state.modal?.body}</p>
+            )}
+          </div>
+        </dialog>
+      </div>
+    );
+  }
+}

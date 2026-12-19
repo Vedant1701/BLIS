@@ -5,3 +5,13 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 .mobile-chat-new{display:none}@media(max-width:600px){.mobile-chat-new{display:inline-flex;min-height:30px;padding:5px 7px;font-size:11px}.chat-top .badge{display:none}}
+
+.gate { min-height:100dvh; background:linear-gradient(145deg,#e5f1ec,#f6f7f8 65%,#f3ead9);display:grid;place-items:center;padding:24px 14px;color:var(--ink) }
+.gate-card { width:min(435px,100%);padding:clamp(22px,5vw,40px);border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:0 12px 50px #132b4012;display:grid;gap:18px }
+.gate-brand {display:flex;align-items:center;gap:10px;color:var(--teal);font-size:24px;font-weight:800}
+.gate h1 {font-size:26px;font-weight:700;line-height:1.25}
+.gate input {width:100%;box-sizing:border-box}
+.gate .text-link {justify-content:center}
+.gate .small {font-size:13px;line-height:1.5}
+.workspace .modal p {white-space:pre-wrap;overflow-wrap:anywhere}
+.workspace .modal h2,.activity-item b,.account b,.welcome h1,.gate-card {overflow-wrap:anywhere;min-width:0}
