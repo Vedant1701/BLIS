@@ -1,24 +1,32 @@
 # BLIS account milestone • Windows PowerShell
 
-Use Node.js 24, Python 3.12, Git and PostgreSQL 16. The two services run locally. Use fictional information only.
+Use Node.js 24 and Git. This guide uses an existing PostgreSQL service on port 5432. Python 3.12 with PostgreSQL 16 and Python 3.13 with PostgreSQL 19 are the tested combinations. The two services run locally. Use fictional information only.
 
 ## 1. Prepare a local database
 
-In pgAdmin, create a login role called blis with a private password and no server administration privileges. Create two databases owned by blis, named blis and blis_test. Leave the test database empty. The API creates its tables on first startup.
+If both databases already exist, skip to step 2. For a new installation, in pgAdmin, create a login role called blis with a private password and no server administration privileges. Create two databases owned by blis, named blis and blis_test. Leave the test database empty. The API creates its tables on first startup.
 
 ## 2. Start the API
 
-From the repository root, run the following in PowerShell. The credential dialog asks for the local PostgreSQL password. The database URL lives in this terminal session only.
+From the repository root, run the following in PowerShell. Enter the password for the blis role at the masked prompt. Skip virtual environment creation if .venv exists. The database URL lives in this terminal session only.
 
 ```powershell
 cd blis-backend
-py -3.12 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$cred = Get-Credential -UserName blis -Message "Local PostgreSQL login"
-$pw = [Uri]::EscapeDataString($cred.GetNetworkCredential().Password)
+# For PostgreSQL 19 on Windows, use the installed client library.
+# On systems using the bundled driver, omit this conditional block.
+if (Test-Path 'C:\Program Files\PostgreSQL\19\bin\libpq.dll') {
+    $env:Path = "C:\Program Files\PostgreSQL\19\bin;$env:Path"
+    $env:PSYCOPG_IMPL = "python"
+}
+$secret = Read-Host "Password for the blis database role" -AsSecureString
+$pw = [Uri]::EscapeDataString([System.Net.NetworkCredential]::new("", $secret).Password)
 $env:DATABASE_URL = "postgresql://blis:${pw}@127.0.0.1:5432/blis"
 .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
+
+Keep Smart App Control enabled. Never print or commit DATABASE_URL. For a new terminal session, repeat the driver and password steps.
 
 Check http://127.0.0.1:8000/api/health for a true result. Keep this window open.
 
