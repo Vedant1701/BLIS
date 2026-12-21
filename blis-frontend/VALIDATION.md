@@ -36,3 +36,7 @@ The small paraphrase suite informed ranking adjustments. These are regression ch
 ## Phase 5 · 21 December 2026
 
 Local tests with the real quantized Qwen model passed for a supported question, an unrelated question, optional model availability, role checks and a stale revision. The suite passed 20 API and retrieval tests, 10 repeated retrieval tests with pgvector, one database restart check, TypeScript, a production build and 15 browser checks. The model selects source excerpts. Extract membership does not prove that the output answers the question correctly.
+
+## Phase 6 · 21 December 2026
+
+All 16 browser checks passed locally with both optional models. Coverage includes reading a generated PDF, exporting a Word draft and reading it back, extracting TXT passages, invalid files, clearing documents, local judgment search, two-way section correspondence and a missing section. The file test checked for requests carrying a body during analysis. The production build, TypeScript, 20 backend tests, 10 repeated retrieval tests with pgvector and the restart test also passed.

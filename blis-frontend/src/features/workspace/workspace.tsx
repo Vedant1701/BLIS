@@ -49,7 +49,7 @@ const tools = [
     id: "precedents",
     icon: "search",
     title: "Precedent search",
-    desc: "Discover the semantic legal research workflow.",
+    desc: "Search selected judgments by word or phrase.",
     color: "teal",
   },
   {

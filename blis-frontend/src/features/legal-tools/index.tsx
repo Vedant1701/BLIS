@@ -10,6 +10,7 @@ import {
   Panel,
   downloadText,
 } from "@/shared/ui";
+import { readFile, exportWord, type Report } from "./documents";
 const templates = [
   "Consumer complaint outline",
   "RTI application outline",
@@ -118,6 +119,12 @@ export class DraftingScreen extends React.Component<
                   </Button>
                   <Button
                     kind="secondary"
+                    onClick={() => exportWord(this.state.draft)}
+                  >
+                    Download DOCX
+                  </Button>
+                  <Button
+                    kind="secondary"
                     onClick={() =>
                       this.props.onSaved(this.state.title, this.state.draft)
                     }
@@ -134,8 +141,8 @@ export class DraftingScreen extends React.Component<
               />
             )}
             <Notice>
-              Demo templates are not validated for legal filing. PDF/DOCX export
-              requires backend integration.
+              Review these sample outlines with a qualified professional before
+              use.
             </Notice>
           </Panel>
         </div>
@@ -143,237 +150,161 @@ export class DraftingScreen extends React.Component<
     );
   }
 }
-export class UploadScreen extends React.Component<
-  { kind: "judgments" | "documents" },
-  { file: File | null; submitted: boolean; error: string }
-> {
-  state = { file: null as File | null, submitted: false, error: "" };
-  render() {
-    const judgment = this.props.kind === "judgments";
-    return (
-      <>
-        <Heading
-          eyebrow="LEGAL TOOLS"
-          title={judgment ? "Judgment summarization" : "Document analysis"}
-          description={
-            judgment
-              ? "Inspect the planned facts, issues and decision-summary workflow."
-              : "Review the planned document-understanding workflow."
-          }
-        />
-        <div className="two-col">
-          <Panel>
-            <h3>{judgment ? "Select a judgment" : "Select a document"}</h3>
-            <p className="muted">
-              Only use a fictional sample file. The contents are not uploaded or
-              analyzed.
-            </p>
-            <label className="upload-zone">
-              <Icon name="upload" size={34} />
-              <b>
-                {this.state.file
-                  ? this.state.file.name
-                  : "Choose a sample file"}
-              </b>
-              <span>PDF, TXT or DOCX · maximum 10 MB</span>
-              <input
-                aria-label="Choose sample file"
-                type="file"
-                accept=".pdf,.txt,.docx"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] || null;
-                  const error =
-                    f &&
-                    (!/\.(pdf|txt|docx)$/i.test(f.name) ||
-                      f.size > 10 * 1024 * 1024)
-                      ? "Select a PDF, TXT or DOCX under 10 MB."
-                      : "";
-                  this.setState({
-                    file: error ? null : f,
-                    submitted: false,
-                    error,
-                  });
-                }}
-              />
-            </label>
-            {this.state.error && (
-              <p role="alert" className="error-text">
-                {this.state.error}
-              </p>
-            )}
-            <Button
-              disabled={!this.state.file}
-              onClick={() => this.setState({ submitted: true })}
-            >
-              <Icon name="spark" size={17} /> Preview analysis workflow
-            </Button>
-          </Panel>
-          <Panel>
-            <div className="section-head">
-              <h3>Analysis output</h3>
-              <Badge tone="amber">Preview only</Badge>
-            </div>
-            {this.state.submitted ? (
-              <>
-                <Notice>
-                  No OCR or AI analysis is connected. File contents have not
-                  been read.
-                </Notice>
-                {(judgment
-                  ? ["Facts", "Legal issues", "Ratio decidendi"]
-                  : ["Document overview", "Key clauses", "Items for review"]
-                ).map((x) => (
-                  <div className="result-block" key={x}>
-                    <h4>{x}</h4>
-                    <p className="muted">Awaiting verified backend analysis.</p>
-                  </div>
-                ))}
-              </>
-            ) : (
-              <Empty
-                icon="book"
-                title="No analysis yet"
-                description="Select a sample file to preview the output structure."
-              />
-            )}
-          </Panel>
-        </div>
-      </>
-    );
+export function UploadScreen({ kind }: { kind: "judgments" | "documents" }) {
+  const judgment = kind === "judgments";
+  const [file, setFile] = React.useState<File | null>(null);
+  const [report, setReport] = React.useState<Report | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const input = React.useRef<HTMLInputElement>(null);
+  const action = judgment ? "Summarize judgment" : "Analyze document";
+  const clear = () => {
+    setReport(null);
+    setError("");
+    setFile(null);
+    if (input.current) input.current.value = "";
+  };
+  async function processFile() {
+    if (!file || busy) return;
+    setBusy(true);
+    setError("");
+    setReport(null);
+    try {
+      setReport(await readFile(file, judgment));
+    } catch (e) {
+      const detail =
+        e instanceof Error &&
+        /^(No selectable|Please choose|Choose a non-empty|Use a shorter|The DOCX|Invalid PDF)/.test(
+          e.message,
+        )
+          ? e.message
+          : "Cannot read this file. Use an unencrypted PDF, a DOCX or a UTF-8 text file.";
+      setError(detail);
+    } finally {
+      setBusy(false);
+    }
   }
-}
-const laws = [
-  {
-    title: "Bharatiya Nyaya Sanhita (BNS)",
-    old: "Indian Penal Code (IPC)",
-    category: "Criminal law",
-  },
-  {
-    title: "Bharatiya Nagarik Suraksha Sanhita (BNSS)",
-    old: "Code of Criminal Procedure (CrPC)",
-    category: "Criminal procedure",
-  },
-  {
-    title: "Bharatiya Sakshya Adhiniyam (BSA)",
-    old: "Indian Evidence Act",
-    category: "Evidence law",
-  },
-];
-export class ResearchScreen extends React.Component<
-  { mapping?: boolean },
-  { query: string; submitted: string }
-> {
-  state = { query: "", submitted: "" };
-  render() {
-    const mapping = this.props.mapping;
-    const results = laws.filter((x) =>
-      `${x.title} ${x.old} ${x.category}`
-        .toLowerCase()
-        .includes(this.state.submitted.toLowerCase()),
-    );
-    return (
-      <>
-        <Heading
-          eyebrow="LEGAL RESEARCH"
-          title={mapping ? "Statutory cross-reference" : "Precedent search"}
-          description={
-            mapping
-              ? "Explore legacy and newer statutory families; section-level mappings require verification."
-              : "Search the planned semantic case-law interface."
-          }
-        />
+  return (
+    <>
+      <Heading
+        eyebrow="LEGAL TOOLS"
+        title={judgment ? "Judgment summarization" : "Document analysis"}
+        description="Review selected passages with page or paragraph references."
+      />
+      <div className="two-col">
         <Panel>
-          <form
-            className="search-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              this.setState({ submitted: this.state.query.trim() });
-            }}
-          >
-            <div className="search-input">
-              <Icon name="search" />
-              <input
-                aria-label="Search legal research"
-                placeholder={
-                  mapping
-                    ? "Search IPC, BNS, CrPC…"
-                    : "Enter a legal topic or case name"
-                }
-                value={this.state.query}
-                onChange={(e) => this.setState({ query: e.target.value })}
-              />
-            </div>
-            <Button type="submit">Search</Button>
-          </form>
-        </Panel>
-        {mapping ? (
-          <div className="stack">
-            {results.length ? (
-              results.map((x) => (
-                <Panel key={x.title}>
-                  <div className="section-head">
-                    <Badge>{x.category}</Badge>
-                    <Badge tone="amber">Section mapping unavailable</Badge>
-                  </div>
-                  <div className="mapping-row">
-                    <div>
-                      <small>Legacy statute</small>
-                      <h3>{x.old}</h3>
-                    </div>
-                    <Icon name="swap" size={24} />
-                    <div>
-                      <small>Newer statute family</small>
-                      <h3>{x.title}</h3>
-                    </div>
-                  </div>
-                  <a
-                    className="text-link"
-                    href="https://www.indiacode.nic.in/"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View official source <Icon name="external" size={15} />
-                  </a>
-                </Panel>
-              ))
-            ) : (
-              <Panel>
-                <Empty
-                  title="No matching statute families"
-                  description="Try IPC, BNS or evidence."
-                />
-              </Panel>
+          <h3>{judgment ? "Select a judgment" : "Select a document"}</h3>
+          <p className="muted">
+            Use fictional examples. File contents stay in this tab. No OCR is
+            performed.
+          </p>
+          <label className="upload-zone">
+            <Icon name="upload" size={34} />
+            <b>{file?.name || "Choose a sample file"}</b>
+            <span>PDF, TXT or DOCX · maximum 10 MB</span>
+            <input
+              ref={input}
+              type="file"
+              disabled={busy}
+              aria-label="Choose sample file"
+              accept=".pdf,.txt,.docx"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                const invalid =
+                  f &&
+                  (!/\.(pdf|txt|docx)$/i.test(f.name) ||
+                    !f.size ||
+                    f.size > 10 * 1024 * 1024);
+                setReport(null);
+                setFile(invalid ? null : f);
+                setError(
+                  invalid ? "Select a PDF, TXT or DOCX under 10 MB." : "",
+                );
+              }}
+            />
+          </label>
+          {error && (
+            <p className="error-text" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="button-row">
+            <Button disabled={!file || busy} onClick={processFile}>
+              {busy ? "Reading…" : action}
+            </Button>
+            {(file || error) && (
+              <Button kind="secondary" disabled={busy} onClick={clear}>
+                Clear file
+              </Button>
             )}
           </div>
-        ) : (
-          <Panel>
+        </Panel>
+        <Panel>
+          <div className="section-head">
+            <h3>{judgment ? "Judgment extracts" : "Document extracts"}</h3>
+            <Badge>On device</Badge>
+          </div>
+          {report ? (
+            <div className="document-output" aria-live="polite">
+              <p>
+                {report.words.toLocaleString()} words · {report.count}{" "}
+                {file?.name.toLowerCase().endsWith(".pdf")
+                  ? "pages"
+                  : "paragraphs"}
+              </p>
+              <Notice>
+                Keyword matches may miss important passages. Check the original
+                before drawing conclusions.
+              </Notice>
+              {report.groups.map((group) => (
+                <section className="result-block" key={group.label}>
+                  <h4>{group.label}</h4>
+                  {group.entries.length ? (
+                    group.entries.map((e, i) => (
+                      <blockquote key={i}>
+                        <small>{e.source}</small>
+                        <p>{e.text}</p>
+                      </blockquote>
+                    ))
+                  ) : (
+                    <p className="muted">No clear match found.</p>
+                  )}
+                </section>
+              ))}
+              <Button
+                kind="secondary"
+                onClick={() =>
+                  downloadText(
+                    "blis-extracts.txt",
+                    report.groups
+                      .map(
+                        (g) =>
+                          g.label +
+                          "\n" +
+                          g.entries
+                            .map((e) => "[" + e.source + "] " + e.text)
+                            .join("\n"),
+                      )
+                      .join("\n\n"),
+                  )
+                }
+              >
+                Download extracts
+              </Button>
+            </div>
+          ) : (
             <Empty
-              icon="search"
-              title={
-                this.state.submitted
-                  ? "Live search is not connected"
-                  : "Find relevant judicial decisions"
-              }
-              description={
-                this.state.submitted
-                  ? `Search preview for “${this.state.submitted}”. No case results have been fabricated.`
-                  : "Enter a search term to preview the research workflow."
-              }
+              icon="book"
+              title="No analysis yet"
+              description="Choose a file with selectable text to get started."
             />
-            <a
-              href="https://www.sci.gov.in/"
-              target="_blank"
-              rel="noreferrer"
-              className="text-link"
-            >
-              Supreme Court official website <Icon name="external" size={15} />
-            </a>
-          </Panel>
-        )}
-      </>
-    );
-  }
+          )}
+        </Panel>
+      </div>
+    </>
+  );
 }
+export { ResearchScreen } from "./research";
 const rights = [
   [
     "Consumer awareness",

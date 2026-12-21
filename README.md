@@ -1,6 +1,6 @@
 # BLIS - Bharat Legal Intelligence System
 
-**Phase 5 · Search Indian statutes and check supporting passages**
+**Phase 6 · Statute search, source checks and document tools**
 
 ![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
@@ -16,9 +16,11 @@ BLIS is an academic project for exploring Indian legal information. Citizens can
 
 **Try `BNS 303` in the citizen assistant or advocate research workspace.** BLIS links to the page where the section starts in the India Code PDF. Search covers 1,059 sections of BNS, BNSS and BSA in editions dated 6 October 2025. Selected sections include short explanatory notes. Check the original text and later amendments. Use fictional data while testing.
 
-[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Section search](PHASE3.md) · [Semantic search](PHASE4.md) · [Local follow-ups](PHASE5.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
+[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Section search](PHASE3.md) · [Semantic search](PHASE4.md) · [Local follow-ups](PHASE5.md) · [Document tools](PHASE6.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
 
 ## Quick Start
+
+**Upgrading from Phase 3?** Keep your databases. Run `npm.cmd ci` in `blis-frontend` to install the new document tools. See [Phase 4](PHASE4.md) and [Phase 5](PHASE5.md) for optional local models.
 
 **Windows PowerShell** · Python 3.13 · Node.js 24 · PostgreSQL 19
 
@@ -103,7 +105,7 @@ Open **AI legal assistant** as a citizen and try the following searches. Refresh
 - Statute search with saved questions, results and citations
 - Preliminary legal document drafting interface
 - IPC-to-BNS reference interface
-- Semantic precedent search interface
+- Word and phrase search across selected judgments
 - Judgment summarization interface
 - Advocate discovery and profile filtering
 - Know Your Rights library
@@ -144,7 +146,7 @@ The following features use the live API and database.
 
 The assistant uses a local, versioned PostgreSQL index. Search works without an API key or additional services. Read [how retrieval works](PHASE3.md) for coverage and limits.
 
-Free-form legal answers, case-law search, document analysis, verification, notifications, inquiries and administrative records remain demonstration implementations.
+The [document tools](PHASE6.md) process selected files in the browser. Search covers the files you choose. Verification, notifications, inquiries and administrative records remain demonstrations.
 
 ## Phase 3 verification
 
@@ -283,8 +285,8 @@ BLIS/
 | Responsive interface | Implemented |
 | Dark mode | Implemented |
 | Legal assistant | Section and topic search with India Code citations |
-| Statutory cross-referencing | UI prototype |
-| Document drafting | Editable sample outlines, saved text and TXT export |
+| Statutory cross-referencing | 530 IPC and BNS section pairs with NCRB link |
+| Document drafting | Editable sample outlines, saved text, TXT and DOCX export |
 | Advocate discovery | Demonstration implementation |
 | Authentication | Implemented |
 | Role-based authorization | Implemented |

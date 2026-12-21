@@ -78,5 +78,5 @@ Playwright starts its own API and production web server. Test accounts use gener
 
 - Public signup creates citizens. Server-side sessions last eight hours. Sign out revokes the current token. Each user owns their cases, draft text, questions and preferences. Advocate profiles are private.
 - Saving a case stores its title only. Drafts reopen as read-only text. Citizen chat saves results with their citations. Earlier questions can be submitted again. Advocate searches are temporary. Starting a new chat asks before deleting saved questions.
-- Generative AI, precedent search, document analysis, directory profiles, verification, notifications, inquiries and administrative tables remain demonstrations. Non-English language selections save a preference only.
+- [Search enhancements](PHASE4.md), [source follow-ups](PHASE5.md) and [browser-based file tools](PHASE6.md) are available. Directory profiles, verification, notifications, inquiries and administrative tables remain demonstrations. Non-English language selections save a preference only.
 - This is a local academic build. Before public use, add TLS with COOKIE_SECURE=1, verified email and recovery, appropriate registration and request limits, database migration and backup procedures, privacy review and independent security testing. Keep credentials, case data and environment files out of Git.
