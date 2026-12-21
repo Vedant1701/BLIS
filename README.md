@@ -1,6 +1,6 @@
 # BLIS - Bharat Legal Intelligence System
 
-**Phase 4 · Local semantic search for Indian statutes**
+**Phase 5 · Search Indian statutes and check supporting passages**
 
 ![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
@@ -16,7 +16,7 @@ BLIS is an academic project for exploring Indian legal information. Citizens can
 
 **Try `BNS 303` in the citizen assistant or advocate research workspace.** BLIS links to the page where the section starts in the India Code PDF. Search covers 1,059 sections of BNS, BNSS and BSA in editions dated 6 October 2025. Selected sections include short explanatory notes. Check the original text and later amendments. Use fictional data while testing.
 
-[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Section search](PHASE3.md) · [Semantic search](PHASE4.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
+[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Section search](PHASE3.md) · [Semantic search](PHASE4.md) · [Local follow-ups](PHASE5.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
 
 ## Quick Start
 
@@ -81,7 +81,7 @@ Open **[BLIS at localhost:3000](http://localhost:3000)**. Sign in or create a ci
 
 ### Check section search
 
-To search full passages with an English sentence model, [enable semantic search](PHASE4.md). The standard setup supports the checks below.
+To search full passages with an English sentence model, [enable semantic search](PHASE4.md). For follow-up questions scoped to a cited section, [install the optional local language model](PHASE5.md). The standard setup supports the checks below.
 
 Open **AI legal assistant** as a citizen and try the following searches. Refresh the page to confirm that saved results and citations remain visible.
 
@@ -144,7 +144,7 @@ The following features use the live API and database.
 
 The assistant uses a local, versioned PostgreSQL index. Search works without an API key or additional services. Read [how retrieval works](PHASE3.md) for coverage and limits.
 
-Generated answers, case-law search, document analysis, verification, notifications, inquiries and administrative records remain demonstration implementations.
+Free-form legal answers, case-law search, document analysis, verification, notifications, inquiries and administrative records remain demonstration implementations.
 
 ## Phase 3 verification
 
@@ -192,6 +192,7 @@ On Linux, 16 API and retrieval tests, 13 browser tests and one restart test pass
 | FastAPI | Backend REST API |
 | MiniLM and ONNX Runtime | Optional local embeddings with NumPy or pgvector |
 | PostgreSQL | Accounts, workspaces and indexed statute references |
+| Qwen2.5 0.5B | Optional local selection of supporting extracts |
 | Argon2id | Password hashing |
 | Database sessions | Authentication and authorization |
 | Playwright | Browser testing |
@@ -203,8 +204,7 @@ On Linux, 16 API and retrieval tests, 13 browser tests and one restart test pass
 |---|---|
 | Redis | Caching and session support |
 | Legal-BERT / BGE | Legal text embeddings |
-| LLM | Natural-language response generation |
-| RAG | Evidence-grounded legal assistance |
+| Language model | Evaluate free-form answers against expert-reviewed references |
 | BM25 | Lexical legal document retrieval |
 
 Exact section lookup and keyword retrieval work without the optional model. See the [semantic search guide](PHASE4.md) for source checks and limitations.
@@ -289,7 +289,7 @@ BLIS/
 | Authentication | Implemented |
 | Role-based authorization | Implemented |
 | PostgreSQL persistence | Implemented for accounts, saved workspaces and section search |
-| RAG integration | Planned |
+| Retrieval-augmented follow-ups | Optional, extractive and scoped to one cited section |
 | Frontend-backend integration | Implemented for accounts, saved workspaces and section search |
 | Multilingual translation | Planned |
 | Production deployment | Planned |
@@ -315,7 +315,7 @@ Validation details are documented in [blis-frontend/VALIDATION.md](blis-frontend
 - [x] Test PostgreSQL ranking with and without pgvector
 - [x] Index section passages and add local semantic retrieval with and without pgvector
 - [ ] Review later amendments and expand coverage beyond the indexed sections
-- [ ] Hybrid RAG implementation
+- [x] Combine lexical and semantic search with local model selection of source excerpts
 - [ ] Verify each generated claim against supporting text and obtain independent legal review
 - [ ] Security and performance testing
 - [ ] Production deployment

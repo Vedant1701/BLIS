@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import research
+import evidence
+import semantic
 import psycopg
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -248,7 +250,7 @@ def load(auth=Depends(workspace)):
     messages = [{"question": r["question"], **(r["research"] or research.no_match(
         "Saved before section search was added. Ask again to look up the source."))} for r in rows]
     return {"user": user, "activity": activity, "questions": [r["question"] for r in messages],
-            "messages": messages}
+            "messages": messages, "evidenceReady": bool(semantic.load(research.REVISION) and evidence.enabled())}
 
 
 @app.post("/api/workspace/{role}/cases", status_code=201)
@@ -281,6 +283,40 @@ def ask(data: Message, auth=Depends(workspace)):
 @app.post("/api/workspace/{role}/search")
 def search_sections(data: Message, auth=Depends(personal)):
     return research.search(auth[0], data.question)
+
+
+class FollowUp(Input):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=350)]
+    act: Literal["BNS", "BNSS", "BSA"]
+    section: int = Field(ge=1, le=531)
+    revision: str = Field(min_length=64, max_length=64)
+
+
+@app.post("/api/workspace/{role}/evidence")
+def supporting_text(data: FollowUp, auth=Depends(personal)):
+    index = semantic.load(research.REVISION)
+    if not index or not evidence.enabled():
+        raise HTTPException(503, "The local evidence model is unavailable.")
+    if data.revision != index.revision:
+        raise HTTPException(409, "The source edition changed. Run the original search again.")
+    key = (data.act, data.section)
+    if key not in research.ROWS:
+        raise HTTPException(422, "Unknown section.")
+    page = research.ROWS[key][0]
+    row = auth[0].execute(
+        "SELECT pdf_page FROM legal_sections WHERE revision=%s AND act=%s AND section_no=%s",
+        (research.REVISION, *key)).fetchone()
+    if not row or row["pdf_page"] != page:
+        raise HTTPException(409, "Could not verify the source page.")
+    try:
+        match = evidence.select(index, key, data.question)
+    except BlockingIOError:
+        raise HTTPException(429, "The local model is busy. Retry shortly.")
+    except (RuntimeError, ValueError, OSError, ImportError):
+        raise HTTPException(503, "The local model could not read the source. Open the PDF instead.")
+    if not match or match["page"] != page:
+        return {"result": None}
+    return {"result": match}
 
 
 @app.put("/api/workspace/{role}/preferences")

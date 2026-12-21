@@ -351,3 +351,25 @@ test("semantic search preserves evidence after refresh", async ({ page }) => {
   await extract.locator("summary").click();
   await expect(extract.locator("blockquote")).toContainText("125.");
 });
+
+test("follow-up selects text from the requested section", async ({ page }) => {
+  test.skip(
+    process.env.BLIS_TEST_EVIDENCE !== "1",
+    "Requires the local language model",
+  );
+  await citizen(page);
+  await page.goto("/citizen/chat");
+  await button(page, "What is theft?").click();
+  await button(page, "Source information").click();
+  await button(page, "Find supporting text").click();
+  await expect(page.getByText("Selected extract · BNS §303")).toBeVisible({
+    timeout: 30000,
+  });
+  await expect(page.locator(".follow-up blockquote")).toContainText(/theft/i);
+  await page.locator("#follow-up").fill("What is the weather tomorrow?");
+  await button(page, "Find supporting text").click();
+  await expect(page.locator(".follow-up")).toContainText(
+    "No clear supporting text",
+  );
+  await expect(page.locator(".follow-up blockquote")).toHaveCount(0);
+});

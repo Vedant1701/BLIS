@@ -113,3 +113,29 @@ class Research(unittest.TestCase):
             SearchIndex(HOME / "passages.npz", "another-revision")
         with self.assertRaises(ValueError):
             verify(b"unexpected edition", research.SOURCES["BNS"]["sha256"])
+
+    def test_followup_permissions(self):
+        endpoint = self.url + "/evidence"
+        body = {"question": "What is theft?", "act": "BNS", "section": 303, "revision": "a" * 64}
+        self.assertEqual(self.client.post(endpoint, json=body).status_code, 401)
+        self.signin()
+        self.assertEqual(self.client.post(endpoint, json={**body, "excerpt":"untrusted"}).status_code, 422)
+        self.assertIn(self.client.post(endpoint, json=body).status_code, [409, 503])
+        self.assertEqual(self.client.post("/api/workspace/advocate/evidence", json=body).status_code, 403)
+
+    @unittest.skipUnless(main.evidence.enabled() and research.semantic.load(research.REVISION),
+                         "Run the optional evidence model setup")
+    def test_evidence_from_real_model(self):
+        self.signin()
+        index = research.semantic.load(research.REVISION)
+        body = {"question": "What is theft?", "act": "BNS", "section": 303,
+                "revision": index.revision}
+        endpoint = self.url + "/evidence"
+        result = self.client.post(endpoint, json=body).json()["result"]
+        self.assertEqual(result["page"], 88)
+        doc = index.docs[result["passage"]]
+        self.assertEqual(doc[:2], ["BNS",303])
+        self.assertIn(result["excerpt"], doc[4])
+        unrelated = {**body, "question": "What is the weather tomorrow?"}
+        self.assertIsNone(self.client.post(endpoint, json=unrelated).json()["result"])
+        self.assertEqual(self.client.get(self.url).json()["messages"], [])
