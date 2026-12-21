@@ -13,6 +13,7 @@ export type Citation = {
 };
 export type Lookup = {
   answer: string;
+  passage_revision?: string;
   sources: Citation[];
   mode: "section" | "keywords" | "hybrid" | "semantic" | "unmatched";
 };
@@ -202,7 +203,103 @@ export function ChatScreen({
     </div>
   );
 }
-export function SourceContent({ message }: { message: ChatMessage }) {
+type FollowUp = (data: {
+  act: string;
+  section: number;
+  revision: string;
+  question: string;
+}) => Promise<string>;
+
+function EvidenceForm({
+  message,
+  ask,
+}: {
+  message: ChatMessage;
+  ask: FollowUp;
+}) {
+  const [question, setQuestion] = React.useState(
+    message.question.slice(0, 350),
+  );
+  const [busy, setBusy] = React.useState(false);
+  const [quote, setQuote] = React.useState("");
+  const [notice, setNotice] = React.useState("");
+  const primary = message.sources[0];
+  return (
+    <form
+      className="source-extract follow-up"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (busy || !message.passage_revision || question.trim().length < 3)
+          return;
+        setBusy(true);
+        setQuote("");
+        setNotice("");
+        try {
+          const result = await ask({
+            act: primary.act,
+            section: primary.section,
+            revision: message.passage_revision,
+            question: question.trim(),
+          });
+          if (result) setQuote(result);
+          else setNotice("No clear supporting text found. Check the full PDF.");
+        } catch (error) {
+          setNotice((error as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label htmlFor="follow-up">
+        <strong>
+          Ask about {primary.act} §{primary.section}
+        </strong>
+      </label>
+      <textarea
+        id="follow-up"
+        rows={2}
+        maxLength={350}
+        value={question}
+        disabled={busy}
+        onChange={(event) => {
+          setNotice("");
+          setQuote("");
+          setQuestion(event.target.value);
+        }}
+      />
+      <Button
+        kind="secondary"
+        type="submit"
+        disabled={busy || question.trim().length < 3}
+      >
+        {busy ? "Checking the passage…" : "Find supporting text"}
+      </Button>
+      <small>Local model · Follow-up questions are not saved.</small>
+      <div role="status">
+        {notice}
+        {quote && (
+          <>
+            <strong>
+              Selected extract · {primary.act} §{primary.section}
+            </strong>
+            <blockquote>{quote}</blockquote>
+            <small>
+              This is a partial extract. Verify the context in the linked PDF.
+            </small>
+          </>
+        )}
+      </div>
+    </form>
+  );
+}
+
+export function SourceContent({
+  message,
+  followUp,
+}: {
+  message: ChatMessage;
+  followUp?: FollowUp;
+}) {
   return (
     <>
       {message.sources.length ? (
@@ -232,6 +329,9 @@ export function SourceContent({ message }: { message: ChatMessage }) {
                 </details>
               )}
               <Reference source={s} />
+              {i === 0 && followUp && message.passage_revision && (
+                <EvidenceForm message={message} ask={followUp} />
+              )}
             </section>
           ))}
           <Notice>

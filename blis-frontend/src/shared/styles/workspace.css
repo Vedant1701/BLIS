@@ -26,3 +26,6 @@
 .source-extract { margin: 12px 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .source-extract summary { cursor: pointer; font-weight: 600; }
 .source-extract blockquote { padding: 0 14px; margin: 12px 0; border-left: 3px solid currentColor; }
+.follow-up { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.follow-up textarea { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 10px; color: inherit; background: transparent; padding: 10px; resize: vertical; font: inherit; }
+.follow-up .btn { justify-self: start; }

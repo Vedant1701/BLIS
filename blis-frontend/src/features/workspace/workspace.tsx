@@ -791,7 +791,25 @@ export class Workspace extends React.Component<
                 <Button onClick={this.signOut}>Sign out</Button>
               </>
             ) : this.state.modal?.source ? (
-              <SourceContent message={this.state.modal.source} />
+              <SourceContent
+                message={this.state.modal.source}
+                followUp={
+                  this.props.initial.evidenceReady
+                    ? async (data) => {
+                        const user = this.props.initial.user;
+                        const response = await api<{
+                          result: { excerpt: string } | null;
+                        }>(
+                          "workspace/" + user.role + "/evidence",
+                          "POST",
+                          data,
+                          user.id,
+                        );
+                        return response.result?.excerpt ?? "";
+                      }
+                    : undefined
+                }
+              />
             ) : (
               <p>{this.state.modal?.body}</p>
             )}

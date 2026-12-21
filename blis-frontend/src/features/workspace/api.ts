@@ -17,6 +17,7 @@ export type User = {
   profile: Profile | null;
 };
 export type Snapshot = {
+  evidenceReady?: boolean;
   user: User;
   activity: Activity[];
   messages: import("@/features/legal-chat").ChatMessage[];
@@ -48,7 +49,7 @@ export async function api<T>(
         ...(data ? { "Content-Type": "application/json" } : {}),
       },
       body: data ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(path.endsWith("/evidence") ? 60000 : 15000),
     });
   } catch {
     throw new ApiError(

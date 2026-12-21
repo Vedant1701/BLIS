@@ -32,3 +32,7 @@ See [SETUP.md](../SETUP.md) for repeatable steps. Use a disposable database endi
 Local Linux checks used Python 3.12, Node 24, PostgreSQL 16, headless Chromium and the pinned MiniLM CPU model. The builder encoded 3,475 vectors across 1,059 sections. With enhanced search enabled, 18 API and retrieval tests passed on plain PostgreSQL. All eight retrieval tests passed again with pgvector. Type checking, the production build, a database restart test and 14 browser checks passed, including a saved semantic result and its PDF excerpt after refresh.
 
 The small paraphrase suite informed ranking adjustments. These are regression checks, not an independent accuracy evaluation. Later amendments and Windows model installation need separate verification.
+
+## Phase 5 · 21 December 2026
+
+Local tests with the real quantized Qwen model passed for a supported question, an unrelated question, optional model availability, role checks and a stale revision. The suite passed 20 API and retrieval tests, 10 repeated retrieval tests with pgvector, one database restart check, TypeScript, a production build and 15 browser checks. The model selects source excerpts. Extract membership does not prove that the output answers the question correctly.
