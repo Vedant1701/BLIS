@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
+import portals
+from portals import Input, Name, Title
 import research
 import evidence
 import semantic
@@ -18,15 +20,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import Field, StringConstraints, field_validator
 
 hasher = PasswordHasher()
 dummy_hash = hasher.hash(secrets.token_hex(32))
 cookie = "blis_session"
 ttl = 8 * 3600
 Role = Literal["citizen", "advocate", "admin"]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 def connect():
@@ -38,6 +38,7 @@ def initialize():
         db.execute("SELECT pg_advisory_xact_lock(8832562)")
         db.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf8"))
         research.seed(db)
+        portals.seed(db)
 
 
 @asynccontextmanager
@@ -73,17 +74,6 @@ async def unavailable(request, exc):
     return JSONResponse({"detail": "Database unavailable. Please retry."}, 503)
 
 
-class Input(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    @field_validator("*", mode="before")
-    @classmethod
-    def clean(cls, value):
-        if isinstance(value, str) and "\x00" in value:
-            raise ValueError("Invalid text")
-        return value
-
-
 class Login(Input):
     email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=12, max_length=128)
@@ -105,7 +95,7 @@ class Register(Login):
     name: Name
 
 
-class Profile(Input):
+class Profile(portals.Version):
     name: Name
     city: Name
     practice: Literal["Civil law", "Consumer law", "Family law"]
@@ -168,7 +158,7 @@ def login(data: Login, request: Request, response: Response):
         ).fetchone()["attempts"]
         if count > 8:
             raise HTTPException(429, "Too many attempts. Try again in ten minutes.")
-        user = db.execute("SELECT id,password_hash,role FROM users WHERE email=%s",
+        user = db.execute("SELECT id,password_hash,role FROM users WHERE email=%s AND enabled FOR UPDATE",
                           (data.email,)).fetchone()
         try:
             valid = hasher.verify(user["password_hash"] if user else dummy_hash, data.password)
@@ -201,7 +191,7 @@ def session(request: Request):
     with connect() as db:
         user = db.execute(
             """SELECT id,name,email,role,dark,language,profile FROM users
-               JOIN sessions ON owner_id=id WHERE digest=%s AND expires_at>now()""",
+               JOIN sessions ON owner_id=id WHERE digest=%s AND expires_at>now() AND enabled""",
             (digest(request.cookies.get(cookie, "")),),
         ).fetchone()
         yield db, user
@@ -211,7 +201,9 @@ def private(request: Request, auth=Depends(session, scope="function")):
     user = auth[1]
     if not user:
         raise HTTPException(401, "Sign in to continue.")
-    if request.method != "GET" and request.headers.get("x-account") != str(user["id"]):
+    account = request.headers.get("x-account")
+    refreshing = request.url.path.endswith("/portal") and account is not None
+    if (request.method != "GET" or refreshing) and account != str(user["id"]):
         raise HTTPException(409, "Account changed. Refresh this page.")
     return auth
 
@@ -243,30 +235,32 @@ def load(auth=Depends(workspace)):
     db, user = auth
     owner = (user["id"],)
     activity = db.execute(
-        "SELECT title,kind,body,'Saved' AS status FROM activity WHERE owner_id=%s ORDER BY id DESC",
+        "SELECT id,title,kind,body,status,hearing,revision FROM activity WHERE owner_id=%s ORDER BY id DESC",
         owner,
     ).fetchall()
     rows = db.execute("SELECT question,research FROM messages WHERE owner_id=%s ORDER BY id", owner)
     messages = [{"question": r["question"], **(r["research"] or research.no_match(
         "Saved before section search was added. Ask again to look up the source."))} for r in rows]
-    return {"user": user, "activity": activity, "questions": [r["question"] for r in messages],
+    return {"user": user, "activity": activity, "portal": portals.snapshot(db, user), "questions": [r["question"] for r in messages],
             "messages": messages, "evidenceReady": bool(semantic.load(research.REVISION) and evidence.enabled())}
 
 
 @app.post("/api/workspace/{role}/cases", status_code=201)
 def add_case(data: Case, auth=Depends(personal)):
     db, user = auth
-    db.execute("INSERT INTO activity(owner_id,kind,title,body) VALUES (%s,'Case',%s,'')",
-               (user["id"], data.title))
-    return {"title": data.title, "kind": "Case", "body": "", "status": "Saved"}
+    return db.execute(
+        """INSERT INTO activity(owner_id,kind,title,body,status) VALUES (%s,'Case',%s,'','Open')
+           RETURNING id,title,kind,body,status,hearing,revision""", (user["id"], data.title)
+    ).fetchone()
 
 
 @app.post("/api/workspace/{role}/drafts", status_code=201)
 def add_draft(data: Draft, auth=Depends(personal)):
     db, user = auth
-    db.execute("INSERT INTO activity(owner_id,kind,title,body) VALUES (%s,'Draft document',%s,%s)",
-               (user["id"], data.title, data.body))
-    return {**data.model_dump(), "kind": "Draft document", "status": "Saved"}
+    return db.execute(
+        """INSERT INTO activity(owner_id,kind,title,body) VALUES (%s,'Draft document',%s,%s)
+           RETURNING id,title,kind,body,status,hearing,revision""", (user["id"], data.title, data.body)
+    ).fetchone()
 
 
 @app.post("/api/workspace/{role}/messages", status_code=201)
@@ -332,8 +326,15 @@ def save_profile(data: Profile, auth=Depends(workspace)):
     db, user = auth
     if user["role"] != "advocate":
         raise HTTPException(403, "Advocate profile only.")
-    db.execute("UPDATE users SET profile=%s WHERE id=%s", (Jsonb(data.model_dump()), user["id"]))
-    return data
+    profile = data.model_dump(exclude={"revision"})
+    changed = db.execute(
+        """UPDATE users SET profile=%s, listing='Private', revision=revision+1
+           WHERE id=%s AND revision=%s RETURNING id""",
+        (Jsonb(profile), user["id"], data.revision),
+    ).fetchone()
+    if not changed:
+        raise portals.conflict()
+    return {"profile": profile, "portal": portals.snapshot(db, user)}
 
 
 @app.delete("/api/workspace/{role}/messages")
@@ -349,3 +350,6 @@ def clear_history(auth=Depends(personal)):
     clear_questions(auth)
     db.execute("DELETE FROM activity WHERE owner_id=%s", (user["id"],))
     return {"cleared": True}
+
+
+app.include_router(portals.routes(workspace, personal))

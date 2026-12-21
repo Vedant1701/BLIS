@@ -129,12 +129,12 @@ test("draft editing, TXT export, save, open and advocate filters", async ({
   await expect(page.getByRole("dialog")).toContainText("Edited outline");
   await button(page, "Close dialog").click();
   await page.getByRole("link", { name: "Find an advocate" }).click();
-  await page.getByLabel("City").selectOption("Pune");
-  await expect(page.getByText("2 sample profiles")).toBeVisible();
-  await page.getByLabel("Practice area").selectOption("Civil law");
-  await expect(page.getByText("No matching profiles")).toBeVisible();
-  await button(page, "Reset filters").click();
-  await expect(page.getByText("4 sample profiles")).toBeVisible();
+  await expect(page.getByLabel("City")).toHaveValue("");
+  await expect(page.getByLabel("Practice area")).toHaveValue("");
+  await page.getByLabel("Filter records").fill("No such inquiry");
+  await expect(page.getByText("No matching records")).toBeVisible();
+  await button(page, "Refresh directory").click();
+  await expect(page.getByText("Records refreshed")).toBeVisible();
 });
 test("mobile navigation, preferences and history deletion", async ({
   page,
@@ -208,9 +208,16 @@ for (const role of ["citizen", "advocate", "admin"] as const) {
           await page.getByLabel("Filter records").fill("nothing matches");
           await expect(page.getByText("No matching records")).toBeVisible();
           await page.getByLabel("Filter records").fill("");
-          await button(page, "View").first().click();
-          await expect(page.getByRole("dialog")).toBeVisible();
-          await button(page, "Close dialog").click();
+          if (
+            ["users", "templates", "legal-sources"].includes(item.id) ||
+            (await button(page, "View").count())
+          ) {
+            await button(page, "View").first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+            await button(page, "Close dialog").click();
+          } else {
+            await expect(page.getByText("No matching records")).toBeVisible();
+          }
         }
       }
       await logout(page);
@@ -477,4 +484,285 @@ test("read a PDF, round-trip an editable draft and reject malformed documents", 
     await expect(page.locator(".document-output")).toHaveCount(0);
   }
   expect(transmitted).toBeFalsy();
+});
+
+async function evidenceShot(page: Page, name: string) {
+  if (process.env.BLIS_QA_SHOTS) {
+    const old = page.viewportSize()!;
+    await page.setViewportSize({
+      width: 1280,
+      height: name === "citizen" ? 1210 : name === "advocate" ? 1070 : 760,
+    });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: process.env.BLIS_QA_SHOTS + "/" + name + ".png",
+      animations: "disabled",
+    });
+    await page.setViewportSize(old);
+  }
+}
+async function staff(page: Page, role: "advocate" | "admin") {
+  await page.goto("/");
+  await login(page, role + "-" + process.env.E2E_RUN + "@example.test", role);
+}
+const acceptDialog = (page: Page) =>
+  page.once("dialog", async (d) => {
+    await d.accept();
+  });
+
+for (const role of ["citizen", "advocate"] as const) {
+  test(
+    role + " case editing, hearing, rejected and confirmed deletion",
+    async ({ page }) => {
+      if (role === "citizen") await citizen(page);
+      else await staff(page, role);
+      await page.goto("/" + role + "/cases");
+      await page.getByLabel("New case title").fill("Demo matter");
+      await button(page, "Add case").click();
+      await page.getByText("Demo matter", { exact: true }).click();
+      await page.getByLabel("Case title", { exact: true }).fill("Housing file");
+      await page.getByLabel("Hearing date").fill("2028-02-29");
+      await page.getByLabel("Private case notes").fill("Sample record");
+      await page.getByLabel("Case status").selectOption("On hold");
+      await button(page, "Save changes").click();
+      await expect(page.getByText("Case updated")).toBeVisible();
+      await page.reload();
+      await expect(page.getByText("On hold", { exact: true })).toBeVisible();
+      await page.getByText("Housing file").click();
+      await expect(page.getByLabel("Private case notes")).toHaveValue(
+        "Sample record",
+      );
+      await expect(page.getByLabel("Hearing date")).toHaveValue("2028-02-29");
+      await button(page, "Delete case").click();
+      await expect(
+        page.getByText("Housing file", { exact: true }),
+      ).toBeVisible();
+      acceptDialog(page);
+      await button(page, "Delete case").click();
+      await expect(page.getByText("Case deleted")).toBeVisible();
+      await page.reload();
+      await expect(
+        page.getByText("No activity", { exact: true }),
+      ).toBeVisible();
+    },
+  );
+}
+test("three portals share a reviewed listing, appointment and response while notes stay private", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  page.setDefaultTimeout(12000);
+  await staff(page, "advocate");
+  await page.goto("/advocate/profile");
+  const name = "Asha Rao " + process.env.E2E_RUN!.slice(0, 5);
+  await page.getByLabel("Display name").fill(name);
+  await page.getByLabel("City").fill("Pune");
+  await page.getByLabel("Practice area").selectOption("Consumer law");
+  await page
+    .getByLabel("Profile summary")
+    .fill("Fictional practice for consumer complaints and product disputes.");
+  await button(page, "Save profile").click();
+  await expect(page.getByText("Profile saved")).toBeVisible();
+  await button(page, "Request review").click();
+  await expect(page.getByText("Pending", { exact: true })).toBeVisible();
+  await logout(page);
+  await staff(page, "admin");
+  await page.goto("/admin/verification");
+  await page.getByLabel("Filter records").fill(name);
+  await button(page, "View").click();
+  await expect(page.getByRole("dialog")).toContainText("product disputes");
+  await button(page, "Close dialog").click();
+  acceptDialog(page);
+  await button(page, "Approve").click();
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+  await evidenceShot(page, "admin");
+  await page.goto("/admin/audit-logs");
+  await expect(
+    page.getByText("Listing approved", { exact: true }).first(),
+  ).toBeVisible();
+  await logout(page);
+  const email = await citizen(page);
+  await page.goto("/citizen/advocates");
+  await page.getByLabel("City").selectOption("Pune");
+  await page.getByLabel("Practice area").selectOption("Civil law");
+  await expect(page.getByText(name)).toHaveCount(0);
+  await button(page, "Reset filters").click();
+  await page.getByLabel("Practice area").selectOption("Consumer law");
+  const profile = page.locator("section.record").filter({ hasText: name });
+  await profile.getByRole("button", { name: "New inquiry" }).click();
+  const title = "Product warranty inquiry";
+  await page.getByLabel("Inquiry subject").fill(title);
+  await page.getByLabel("Appointment time").fill("2020-01-01T11:30");
+  await button(page, "Send request").click();
+  await expect(page.getByText("Choose a future time in India.")).toBeVisible();
+  await expect(page.getByLabel("Inquiry subject")).toHaveValue(title);
+  const day = new Date(Date.now() + 86400000 * 10).toISOString().slice(0, 10);
+  await page.getByLabel("Appointment time").fill(day + "T11:30");
+  await button(page, "Send request").click();
+  await expect(page.getByText("Request sent")).toBeVisible();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await logout(page);
+  await staff(page, "advocate");
+  await button(page, "Notifications").click();
+  await expect(page.getByRole("dialog")).toContainText(title);
+  await button(page, "Close dialog").click();
+  await page.goto("/advocate/inquiries");
+  await button(page, "Accept").click();
+  await expect(page.locator("section.record").getByRole("alert")).toContainText(
+    "Enter a reply",
+  );
+  await page
+    .getByLabel("Reply to citizen")
+    .fill("Confirmed for the requested time.");
+  await button(page, "Accept").click();
+  await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Client", exact: true })
+    .selectOption({ index: 1 });
+  await page.getByText("Private client notes").click();
+  await page.getByLabel("Notes for this matter").fill("Private demo reminder");
+  await button(page, "Save notes").click();
+  await expect(page.getByText("Private notes saved")).toBeVisible();
+  await page.reload();
+  await page.getByText("Private client notes").click();
+  await expect(page.getByLabel("Notes for this matter")).toHaveValue(
+    "Private demo reminder",
+  );
+  await evidenceShot(page, "advocate");
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await logout(page);
+  await login(page, email);
+  await page.goto("/citizen/advocates");
+  await expect(
+    page.getByText("Confirmed for the requested time."),
+  ).toBeVisible();
+  await expect(page.getByText(/11:30.*IST/)).toBeVisible();
+  await expect(page.getByText("Private demo reminder")).toHaveCount(0);
+  await evidenceShot(page, "citizen");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+  acceptDialog(page);
+  await button(page, "Cancel request").click();
+  await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+});
+test("admin hides and restores an outline, reviews an edition and checks audit history", async ({
+  page,
+}) => {
+  await staff(page, "admin");
+  await page.goto("/admin/templates");
+  const item = page
+    .locator(".directory-row")
+    .filter({ hasText: "RTI application outline" });
+  await item.getByRole("button", { name: "Hide" }).click();
+  await expect(item.getByText("Hidden")).toBeVisible();
+  await logout(page);
+  await citizen(page);
+  await page.goto("/citizen/drafting");
+  await expect(page.getByLabel("Template")).toBeVisible();
+  await expect(page.getByLabel("Template").locator("option")).toHaveCount(3);
+  await expect(page.getByLabel("Template")).not.toContainText("RTI");
+  await logout(page);
+  await staff(page, "admin");
+  await page.goto("/admin/templates");
+  await item.getByRole("button", { name: "Show" }).click();
+  await expect(item.getByText("Available")).toBeVisible();
+  await page.goto("/admin/legal-sources");
+  const bsa = page.locator(".directory-row").filter({ hasText: "BSA" });
+  await expect(bsa.getByText(/170 sections/)).toBeVisible();
+  await bsa.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(bsa.getByText("Reviewed", { exact: true })).toBeVisible();
+  await bsa.getByRole("button", { name: "Reopen" }).click();
+  await expect(bsa.getByText("To review")).toBeVisible();
+  await page.goto("/admin/audit-logs");
+  await page.getByLabel("Filter records").fill("Source reopened");
+  await button(page, "View").first().click();
+  await expect(page.getByRole("dialog")).toContainText("BSA");
+});
+test("administrator can suspend and restore a citizen in a mobile workspace", async ({
+  page,
+}) => {
+  const email = await citizen(page);
+  await logout(page);
+  await staff(page, "admin");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/admin/users");
+  await page.getByLabel("Filter records").fill(email);
+  acceptDialog(page);
+  await button(page, "Disable").click();
+  await expect(page.getByText("Disabled", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+  await page.reload();
+  await page.getByLabel("Filter records").fill(email);
+  await button(page, "Restore").click();
+  await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await logout(page);
+  await login(page, email);
+});
+
+test("a second tab cannot overwrite case notes and keeps unsaved text", async ({
+  page,
+  context,
+}) => {
+  await citizen(page);
+  await addCase(page, "Shared tab demo");
+  const second = await context.newPage();
+  second.on("pageerror", (e) => errors.push(e.message));
+  await second.goto("/citizen/cases");
+  for (const tab of [page, second])
+    await tab.getByText("Shared tab demo", { exact: true }).click();
+  await page.getByLabel("Private case notes").fill("Original update");
+  await button(page, "Save changes").click();
+  await expect(page.getByText("Case updated")).toBeVisible();
+  await second.getByLabel("Private case notes").fill("Unsaved in tab two");
+  await button(second, "Save changes").click();
+  await expect(second.getByText(/record has changed/)).toBeVisible();
+  await expect(second.getByLabel("Private case notes")).toHaveValue(
+    "Unsaved in tab two",
+  );
+  await second.reload();
+  await second.getByText("Shared tab demo", { exact: true }).click();
+  await expect(second.getByLabel("Private case notes")).toHaveValue(
+    "Original update",
+  );
+  await second.close();
+});
+
+test("an interrupted profile save keeps edits for a successful retry", async ({
+  page,
+}) => {
+  await staff(page, "advocate");
+  await page.goto("/advocate/profile");
+  await page.getByLabel("City").fill("Nagpur");
+  await page.getByLabel("Profile summary").fill("Fictional case handling");
+  await page.route(
+    "**/api/workspace/advocate/profile",
+    (r) => r.abort("connectionreset"),
+    { times: 1 },
+  );
+  await button(page, "Save profile").click();
+  await expect(page.getByText(/Cannot reach BLIS/)).toBeVisible();
+  await expect(page.getByLabel("City")).toHaveValue("Nagpur");
+  await button(page, "Save profile").click();
+  await expect(page.getByText("Profile saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("City")).toHaveValue("Nagpur");
+  await expect(
+    page.locator(".badge").filter({ hasText: "Private" }),
+  ).toBeVisible();
 });

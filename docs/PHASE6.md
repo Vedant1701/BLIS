@@ -18,6 +18,6 @@ The extractive summary uses English keyword rules. Headings, footnotes and quota
 
 ## IPC and BNS index
 
-[The NCRB Sankalan correspondence table](https://www.ncrb.mha.gov.in/uploads/SankalanPortal/SectionTableBNS.html) is the source for [the numeric pairs](blis-frontend/src/features/legal-tools/correspondence.json). On 21 December 2026 both table directions yielded the same 530 distinct section pairs. Each pair records an IPC identifier and a BNS section number. The index omits new or deleted provisions with no counterpart, text-only explanations and subsection detail. Several rows may refer to the same section. A correspondence does not imply identical wording or applicability.
+[The NCRB Sankalan correspondence table](https://www.ncrb.mha.gov.in/uploads/SankalanPortal/SectionTableBNS.html) is the source for [the numeric pairs](../blis-frontend/src/features/legal-tools/correspondence.json). On 21 December 2026 both table directions yielded the same 530 distinct section pairs. Each pair records an IPC identifier and a BNS section number. The index omits new or deleted provisions with no counterpart, text-only explanations and subsection detail. Several rows may refer to the same section. A correspondence does not imply identical wording or applicability.
 
 To refresh, compare both directions, verify the BNS number against the row target and review all changes before replacing the pairs. The source snapshot SHA-256 is `16d042717a7163f8cffaa6011a59e810d01fe54e66278e63ca59133112c7c853`.

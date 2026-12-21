@@ -10,8 +10,11 @@ import {
   Panel,
 } from "@/shared/ui";
 import { Role, roleLabels } from "@/config/navigation";
-import type { Profile } from "../workspace/api";
+import type { PortalProps } from "../workspace/portal";
 export type Activity = {
+  id: number;
+  revision: number;
+  hearing: string | null;
   body: string;
   title: string;
   kind: string;
@@ -20,22 +23,26 @@ export type Activity = {
 export function ActivityList({
   items,
   onSelect,
+  edit,
 }: {
   items: Activity[];
+  edit?: (item: Activity) => void;
   onSelect: (title: string, body: string) => void;
 }) {
   return (
     <div className="activity-list">
-      {items.map((x, i) => (
+      {items.map((x) => (
         <button
-          key={i}
+          key={x.id}
           className="activity-item"
           onClick={() =>
-            onSelect(
-              x.title,
-              x.body ||
-                "Saved case title. Court synchronization is unavailable.",
-            )
+            edit && x.kind === "Case"
+              ? edit(x)
+              : onSelect(
+                  x.title,
+                  x.body ||
+                    "Saved case title. Court synchronization is unavailable.",
+                )
           }
         >
           <span className="icon-tile small-tile">
@@ -43,7 +50,10 @@ export function ActivityList({
           </span>
           <div>
             <b>{x.title}</b>
-            <small>{x.kind}</small>
+            <small>
+              {x.kind}
+              {x.hearing && " · Hearing " + x.hearing}
+            </small>
           </div>
           <Badge>{x.status}</Badge>
           <Icon name="chevron" size={17} />
@@ -56,17 +66,20 @@ export function CasesScreen({
   items,
   onSelect,
   onAdd,
+  change,
 }: {
+  change: (item: Activity, data?: object) => Promise<boolean>;
   items: Activity[];
   onSelect: (title: string, body: string) => void;
   onAdd: (title: string) => Promise<boolean>;
 }) {
+  const [current, edit] = React.useState<Activity | null>(null);
   return (
     <>
       <Heading
         eyebrow="WORKSPACE"
         title="Case workspace"
-        description="Organize sample matters, conversations and draft activity."
+        description="Select a case to edit its notes, status and hearing date. Drafts open for reading."
       />
       <Panel>
         <form
@@ -88,6 +101,7 @@ export function CasesScreen({
             <Icon name="folder" />
             <input
               name="title"
+              pattern=".*\S.*"
               required
               maxLength={100}
               aria-label="New case title"
@@ -99,10 +113,95 @@ export function CasesScreen({
           </Button>
         </form>
       </Panel>
+      {current && (
+        <Panel>
+          <h3>Edit case</h3>
+          <form
+            key={current.id}
+            className="form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const data = Object.fromEntries(new FormData(e.currentTarget));
+              if (
+                await change(current, {
+                  ...data,
+                  hearing: data.hearing || null,
+                  revision: current.revision,
+                })
+              )
+                edit(null);
+            }}
+          >
+            <label>
+              Case title
+              <input
+                name="title"
+                autoFocus
+                required
+                maxLength={100}
+                pattern=".*\S.*"
+                defaultValue={current.title}
+              />
+            </label>
+            <div className="two-col">
+              <label>
+                Case status
+                <select name="status" defaultValue={current.status}>
+                  {[
+                    "Open",
+                    "On hold",
+                    "Closed",
+                    ...(current.status === "Saved" ? ["Saved"] : []),
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Hearing date
+                <input
+                  type="date"
+                  name="hearing"
+                  defaultValue={current.hearing || ""}
+                />
+              </label>
+            </div>
+            <label>
+              Private case notes
+              <textarea
+                name="body"
+                rows={4}
+                maxLength={4000}
+                defaultValue={current.body}
+              />
+            </label>
+            <div className="button-row">
+              <Button type="submit">Save changes</Button>
+              <Button kind="secondary" onClick={() => edit(null)}>
+                Cancel
+              </Button>
+              <Button
+                kind="ghost"
+                onClick={async () => {
+                  if (
+                    window.confirm(
+                      "Permanently delete this case and its notes?",
+                    ) &&
+                    (await change(current))
+                  )
+                    edit(null);
+                }}
+              >
+                Delete case
+              </Button>
+            </div>
+          </form>
+        </Panel>
+      )}
       <Panel>
         <h3>Recent activity</h3>
         {items.length ? (
-          <ActivityList items={items} onSelect={onSelect} />
+          <ActivityList edit={edit} items={items} onSelect={onSelect} />
         ) : (
           <Empty
             title="No activity"
@@ -185,7 +284,8 @@ export function SettingsScreen({
         <Panel>
           <h3>Saved history</h3>
           <p className="muted">
-            Permanently remove your cases, saved drafts and chat history.
+            Remove your cases, drafts and chat history. Shared inquiries and
+            appointments stay in the inbox.
           </p>
           <Button kind="secondary" onClick={onReset}>
             Clear saved history
@@ -196,27 +296,34 @@ export function SettingsScreen({
   );
 }
 export function ProfileScreen({
-  profile,
+  portal,
+  update,
+  refresh,
   name,
   onSave,
-}: {
-  profile: Profile | null;
+}: PortalProps & {
   name: string;
-  onSave: (data: Record<string, FormDataEntryValue>) => void;
+  onSave: (data: object) => void;
 }) {
+  const { profile, listing, revision } = portal.own!;
+  const active = listing === "Private" || listing === "Rejected";
   return (
     <>
       <Heading
         eyebrow="PROFESSIONAL ACCOUNT"
         title="Professional profile"
-        description="Edit your private professional details."
+        description="Save privately, then request directory review. Editing a listing removes it from the directory."
       />
       <Panel>
         <form
+          key={JSON.stringify(profile)}
           className="form"
           onSubmit={(e) => {
             e.preventDefault();
-            onSave(Object.fromEntries(new FormData(e.currentTarget)));
+            onSave({
+              ...Object.fromEntries(new FormData(e.currentTarget)),
+              revision,
+            });
           }}
         >
           <label>
@@ -257,151 +364,39 @@ export function ProfileScreen({
           <Button type="submit">Save profile</Button>
         </form>
       </Panel>
+      <Panel>
+        <div className="section-head">
+          <h3>Directory listing</h3>
+          <Badge tone={listing === "Approved" ? "green" : "blue"}>
+            {listing}
+          </Badge>
+        </div>
+        <p className="muted">
+          Review shares the saved display name, city, practice and summary with
+          administrators. Approved details appear to signed-in citizens.
+        </p>
+        <div className="button-row">
+          <Button
+            disabled={!profile}
+            onClick={() =>
+              update(
+                "listing",
+                { active, revision },
+                active ? "Review requested" : "Listing withdrawn",
+              )
+            }
+          >
+            {active ? "Request review" : "Withdraw listing"}
+          </Button>
+          <Button kind="secondary" onClick={refresh}>
+            Refresh status
+          </Button>
+        </div>
+      </Panel>
       <Notice>
-        Your profile is private. Credential verification is unavailable. Do not
-        enter actual registration or identity numbers.
+        Directory review checks the listing only. Use fictional data and omit
+        identity or registration numbers.
       </Notice>
     </>
   );
-}
-const tables: Record<
-  string,
-  { title: string; description: string; columns: string[]; rows: string[][] }
-> = {
-  users: {
-    title: "User management",
-    description: "Inspect the proposed user and role management interface.",
-    columns: ["Account", "Role", "Status"],
-    rows: [
-      ["Sample citizen", "Citizen", "Demo"],
-      ["Sample advocate", "Advocate", "Demo"],
-      ["Sample admin", "Administrator", "Demo"],
-    ],
-  },
-  verification: {
-    title: "Advocate verification",
-    description: "Preview the credential review queue.",
-    columns: ["Applicant", "Practice area", "Status"],
-    rows: [
-      ["Sample applicant A", "Civil law", "Pending"],
-      ["Sample applicant B", "Consumer law", "Pending"],
-    ],
-  },
-  "legal-sources": {
-    title: "Legal sources",
-    description: "Review indexed editions and planned sources.",
-    columns: ["Source", "Category", "Status"],
-    rows: [
-      ["India Code", "BNS, BNSS and BSA", "Indexed · 6 Oct 2025"],
-      ["Supreme Court of India", "Judgments", "Not connected"],
-      ["Official gazettes", "Updates", "Not connected"],
-    ],
-  },
-  templates: {
-    title: "Draft templates",
-    description: "Review the proposed outline catalog.",
-    columns: ["Template", "Category", "Status"],
-    rows: [
-      ["Consumer complaint outline", "Consumer", "Sample"],
-      ["RTI application outline", "Information", "Sample"],
-      ["Legal notice outline", "General", "Sample"],
-    ],
-  },
-  "audit-logs": {
-    title: "Audit logs",
-    description: "Inspect the layout for auditable system activity.",
-    columns: ["Event", "Actor", "Status"],
-    rows: [
-      ["Demo workspace initialized", "System", "Example"],
-      ["Sample query created", "Citizen", "Example"],
-    ],
-  },
-  inquiries: {
-    title: "Client inquiries",
-    description: "Preview the professional inquiry inbox.",
-    columns: ["Inquiry", "Topic", "Status"],
-    rows: [
-      ["Sample inquiry A", "Consumer", "Example"],
-      ["Sample inquiry B", "Civil", "Example"],
-    ],
-  },
-};
-export class TableScreen extends React.Component<
-  { page: string; onSelect: (title: string, body: string) => void },
-  { search: string }
-> {
-  state = { search: "" };
-  render() {
-    const data = tables[this.props.page];
-    const rows = data.rows.filter((r) =>
-      r.join(" ").toLowerCase().includes(this.state.search.toLowerCase()),
-    );
-    return (
-      <>
-        <Heading
-          eyebrow="WORKSPACE"
-          title={data.title}
-          description={data.description}
-        />
-        <Panel>
-          <div className="search-input">
-            <Icon name="search" />
-            <input
-              aria-label="Filter records"
-              placeholder="Filter sample records…"
-              value={this.state.search}
-              onChange={(e) => this.setState({ search: e.target.value })}
-            />
-          </div>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  {data.columns.map((x) => (
-                    <th key={x}>{x}</th>
-                  ))}
-                  <th>Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i}>
-                    {r.map((v, j) => (
-                      <td key={j}>
-                        {j === r.length - 1 ? <Badge>{v}</Badge> : v}
-                      </td>
-                    ))}
-                    <td>
-                      <button
-                        className="text-link"
-                        onClick={() =>
-                          this.props.onSelect(
-                            r[0],
-                            r.slice(1).join(" · ") +
-                              " — example record, no live data.",
-                          )
-                        }
-                      >
-                        View <Icon name="chevron" size={15} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!rows.length && (
-            <Empty
-              title="No matching records"
-              description="Try another search."
-            />
-          )}
-        </Panel>
-        <Notice>
-          All entries are illustrative. No privileged administrative or
-          verification operations are available.
-        </Notice>
-      </>
-    );
-  }
 }

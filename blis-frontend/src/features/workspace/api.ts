@@ -17,6 +17,7 @@ export type User = {
   profile: Profile | null;
 };
 export type Snapshot = {
+  portal: import("./portal").Portal;
   evidenceReady?: boolean;
   user: User;
   activity: Activity[];

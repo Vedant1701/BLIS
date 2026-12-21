@@ -33,3 +33,19 @@
 .document-output blockquote small { color: var(--teal); font-weight: 600; }
 .document-output blockquote p { line-height: 1.65; margin: 4px 0; }
 .upload-zone b { overflow-wrap: anywhere; max-width: 100%; }
+
+/* Directory, inquiries and account review */
+.directory-row,.record .section-head{flex-wrap:wrap;overflow-wrap:anywhere}
+.directory-row>div:first-child{flex:1;min-width:min(215px,100%)}
+.directory-row .button-row,.record .button-row{margin:0}
+.directory-row .btn{min-width:70px}
+.record,.record-text,.record h3{overflow-wrap:anywhere}
+.record-filters,.record details{margin-top:16px}
+.record summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--teal)}
+.record .appointment{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
+.record-text{font-size:14px;padding:14px;background:var(--soft);border-radius:10px;white-space:pre-wrap;margin-bottom:15px}
+.record-text p{margin-top:4px}
+.record input[type=datetime-local]{min-width:0;max-width:100%}
+.filter-row select,.filter-row input,.form input[type=date]{min-width:0;max-width:100%}
+.two-col>.record:only-child{grid-column:1/-1}
+.record textarea,.record input,.record .form{max-width:100%}
