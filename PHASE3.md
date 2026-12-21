@@ -35,7 +35,7 @@ The [index](blis-backend/corpus/index.json) stores section numbers, starting pag
 
 - Exact references use a database lookup by index revision, Act and section number. Each result must agree with the packaged page reference before BLIS displays it.
 - English topic searches use a PostgreSQL full-text index and rank shared keywords by how rare they are. A focused match on a note's subject terms increases its score. Up to three candidates appear. A keyword match may be irrelevant to a particular situation.
-- If an administrator has already enabled pgvector in the public schema, restarting the API also populates `legal_vectors`. Cosine similarity between weighted keyword vectors then contributes to the ranking. The feature works with plain PostgreSQL too. Semantic embeddings and language-model answers remain future work.
+- If an administrator has already enabled pgvector in the public schema, restarting the API also populates `legal_vectors`. Cosine similarity between weighted keyword vectors then contributes to the ranking. The feature works with plain PostgreSQL too. Phase 4 adds [optional semantic embeddings](PHASE4.md).
 - Authenticated citizens and advocates can send a JSON body such as `{"question":"BSA 63"}` to `POST /api/workspace/{role}/search` for a temporary lookup. The citizen assistant uses `POST /api/workspace/citizen/messages` to save the question and response together. Both routes use the existing session and request checks.
 - Searches run locally. Opening an external PDF contacts India Code. Use fictional data and keep personal details out of questions.
 

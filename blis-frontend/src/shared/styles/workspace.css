@@ -22,3 +22,7 @@
 .law-info{display:flex;margin-top:12px}
 .law-detail{margin:18px 0}
 .law-detail h3{font-size:15px;margin-top:3px}
+
+.source-extract { margin: 12px 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.source-extract summary { cursor: pointer; font-weight: 600; }
+.source-extract blockquote { padding: 0 14px; margin: 12px 0; border-left: 3px solid currentColor; }
