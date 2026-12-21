@@ -40,10 +40,10 @@ From blis-backend run only the command you need.
 |---|---|
 | .\BLIS-Database.cmd start | Start PostgreSQL and prepare the tables without starting the API |
 | .\BLIS-Database.cmd | Start the database and API together |
-| .\BLIS-Database.cmd status | Check both databases and the five tables |
+| .\BLIS-Database.cmd status | Check both databases and the six required tables |
 | .\BLIS-Database.cmd test | Run the API suite against blis_test |
 | .\BLIS-Database.cmd stop | Stop the private PostgreSQL instance after closing the API |
 
 Press Ctrl+C in the API terminal before stopping the database. Reopen the launcher after a reboot. It reuses the same storage. If PostgreSQL is installed in a custom folder, set $env:BLIS_PG_BIN to the folder containing pg_ctl.exe and initdb.exe, then launch from the same terminal. If port 55432 is busy, check which service owns it before trying again.
 
-To run a fresh restart check, stop the API and database, then run `.\.venv\Scripts\python.exe -m unittest -v test_local_db` from blis-backend. This test uses a temporary cluster and checks a saved case, draft, question, session and fresh login after restart. It needs free ports 8000 and 55432.
+To run a fresh restart check, stop the API and database, then run `.\.venv\Scripts\python.exe -m unittest -v test_local_db` from blis-backend. This test uses a temporary cluster and checks a saved case, draft, question, citation, session and fresh login after restart. It needs free ports 8000 and 55432.

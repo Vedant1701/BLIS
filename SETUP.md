@@ -1,10 +1,10 @@
-# BLIS account milestone • Windows PowerShell
+# BLIS Phase 3 • Windows PowerShell
 
-Use Node.js 24 and Git. This guide uses an existing PostgreSQL service on port 5432. Python 3.12 with PostgreSQL 16 and Python 3.13 with PostgreSQL 19 are the tested combinations. The two services run locally. Use fictional information only.
+Use Node.js 24 and Git. This guide uses an existing PostgreSQL service on port 5432. Phase 3 was tested with Python 3.12 and PostgreSQL 16 on Linux. Phase 2 was also checked with Python 3.13 and PostgreSQL 19 on Windows. The two services run locally. Use fictional information only.
 
 ## 1. Prepare a local database
 
-If both databases already exist, skip to step 2. For a new installation, in pgAdmin, create a login role called blis with a private password and no server administration privileges. Create two databases owned by blis, named blis and blis_test. Leave the test database empty. The API creates its tables on first startup.
+If both databases already exist, keep them and skip to step 2. Back up any data you need before upgrading. The API adds the section index and a nullable field for saved search results on startup. No extension is required. For a new installation, in pgAdmin, create a login role called blis with a private password and no server administration privileges. Create two databases owned by blis, named blis and blis_test. Leave the test database empty. The API creates its tables on first startup.
 
 ## 2. Start the API
 
@@ -42,6 +42,8 @@ npm run dev
 
 Open http://localhost:3000 and create a citizen account. Use at least 12 characters for the password. Sign in, add a fictional case under My cases, refresh and sign out. Sign back in and confirm the case remains. Sign in as another citizen and confirm a separate workspace.
 
+Open the citizen assistant, search for `BNS 303` and check the citation to PDF page 88. Refresh to check that the result remains. See [Phase 3](PHASE3.md) for more checks.
+
 A failed connection usually means the API or PostgreSQL has stopped. Use port 3000 for Next.js and port 8000 for FastAPI. An existing .env.local can override BACKEND_API_URL at build time. APP_ORIGINS on the API defaults to http://localhost:3000 and http://127.0.0.1:3000. Use an exact comma-separated list without trailing slashes when changing origins.
 
 ## 4. Optional staff accounts
@@ -61,7 +63,7 @@ Stop both servers with Ctrl+C. In the first terminal, still inside blis-backend,
 ```powershell
 $env:Path = "$PWD\.venv\Scripts;$env:Path"
 $env:DATABASE_URL = "postgresql://blis:${pw}@127.0.0.1:5432/blis_test"
-python -m unittest -v test_api
+python -m unittest -v test_api test_research
 cd ..\blis-frontend
 npm ci
 npm run typecheck
@@ -75,6 +77,6 @@ Playwright starts its own API and production web server. Test accounts use gener
 ## Boundaries
 
 - Public signup creates citizens. Server-side sessions last eight hours. Sign out revokes the current token. Each user owns their cases, draft text, questions and preferences. Advocate profiles are private.
-- Saving a case stores its title only. Drafts reopen as read-only text. Chat stores questions and reconstructs sample answers. Starting a new chat asks before deleting saved questions.
-- Legal research, AI answers, document analysis, directory profiles, verification, notifications, inquiries and administrative tables remain demonstrations. Non-English language selections save a preference only.
+- Saving a case stores its title only. Drafts reopen as read-only text. Citizen chat saves results with their citations. Earlier questions can be submitted again. Advocate searches are temporary. Starting a new chat asks before deleting saved questions.
+- Generative AI, precedent search, document analysis, directory profiles, verification, notifications, inquiries and administrative tables remain demonstrations. Non-English language selections save a preference only.
 - This is a local academic build. Before public use, add TLS with COOKIE_SECURE=1, verified email and recovery, appropriate registration and request limits, database migration and backup procedures, privacy review and independent security testing. Keep credentials, case data and environment files out of Git.

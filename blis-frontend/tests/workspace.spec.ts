@@ -88,13 +88,18 @@ test("chat, evidence, reload and clear", async ({ page }) => {
   await page.getByRole("link", { name: "Ask a legal question" }).click();
   await page
     .getByRole("textbox", { name: "Ask a legal question" })
-    .fill("Where can I read a statute?");
+    .fill("What is theft?");
   await button(page, "Send question").click();
-  await expect(page.getByText("Evidence not verified")).toBeVisible();
+  await expect(page.getByText("Topic match")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Where can I read a statute?")).toBeVisible();
+  await expect(page.getByText("What is theft?")).toBeVisible();
   await button(page, "Source information").click();
-  await expect(page.getByRole("dialog")).toContainText("Not verified");
+  await expect(page.getByRole("dialog")).toContainText(
+    "Bharatiya Nyaya Sanhita",
+  );
+  await expect(
+    page.getByRole("dialog").getByRole("link").first(),
+  ).toHaveAttribute("href", /indiacode.gov.in.*#page=88$/);
   await button(page, "Close dialog").click();
   page.once("dialog", (d) => d.accept());
   await button(page, "New").click();
@@ -291,4 +296,38 @@ test("service failure at startup offers retry", async ({ page }) => {
   await expect(page.getByText("Please retry later.")).toBeVisible();
   await button(page, "Retry").click();
   await expect(button(page, "Sign in")).toBeVisible();
+});
+
+test("exact section, ambiguous query and mobile citation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await citizen(page);
+  await page.goto("/citizen/chat");
+  await button(page, "BSA Section 63").click();
+  await expect(page.getByText("BSA §63", { exact: true })).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Ask a legal question" })
+    .fill("Section 63");
+  await button(page, "Send question").click();
+  await expect(page.getByText("No match", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".message-pair").last().getByRole("link"),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});
+test("advocate research is transient", async ({ page }) => {
+  await page.goto("/");
+  await login(
+    page,
+    "advocate-" + process.env.E2E_RUN + "@example.test",
+    "advocate",
+  );
+  await page.goto("/advocate/research");
+  await button(page, "How do I file an FIR?").click();
+  await expect(page.getByText("BNSS §173", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("How can BLIS help?")).toBeVisible();
 });

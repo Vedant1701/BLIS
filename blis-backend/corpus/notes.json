@@ -1,0 +1,20 @@
+{
+  "BNS:303": ["theft stolen stole stealing chori", "Theft involves dishonestly moving movable property to take it from someone’s possession without their consent. Section 303 also explains what counts as movement and consent."],
+  "BNS:304": ["snatching snatch snatched", "Snatching is a form of theft involving a sudden, quick or forceful taking of movable property from a person or their possession."],
+  "BNS:309": ["robbery robbed", "Robbery can involve theft or extortion. The section sets out when violence or fear of immediate harm changes the classification."],
+  "BNS:316": ["entrusted misappropriation breach trust", "This provision concerns dishonest misuse of property entrusted to someone, including certain uses that violate legal directions or a contract."],
+  "BNS:318": ["cheating cheated deception scam fraud", "Cheating involves deception that induces a transfer or retention of property, or an act or omission that causes or is likely to cause harm. The circumstances and intent matter."],
+  "BNS:351": ["threats threatening threatened intimidation", "Criminal intimidation concerns threats made with a specified intent, such as causing alarm or compelling someone to act. The provision also covers certain threats to reputation or property."],
+  "BNS:356": ["defamation defamed libel slander", "This section addresses damaging allegations made or published with the required intent or knowledge. It lists exceptions that must be considered before drawing conclusions."],
+  "BNSS:38": ["lawyer advocate questioning interrogation", "Someone arrested and questioned by police may meet a lawyer of their choice during questioning. The section does not guarantee the lawyer’s presence throughout."],
+  "BNSS:47": ["grounds reasons warrantless arrest", "For an arrest without a warrant, the arresting person must promptly explain the grounds. The section also covers information about bail in qualifying cases."],
+  "BNSS:48": ["notify relative friend family arrest", "The person making an arrest must promptly communicate the arrest and place of detention to a relative, friend or another person identified under this section."],
+  "BNSS:173": ["fir efir reporting police complaint cognizable information", "For a cognizable offence, information can be given to the officer in charge of a police station regardless of where the incident occurred. Electronic reports require a signature within three days. The informant or victim is entitled to a free copy of the recorded information."],
+  "BNSS:174": ["noncognizable non cognizable", "This section describes police recording of non-cognizable matters and referral to a magistrate. It also addresses permission to investigate and cases involving multiple offences."],
+  "BNSS:482": ["anticipatory bail prearrest", "This section allows an application to the High Court or Court of Session for bail in anticipation of arrest on a non-bailable accusation. The court has discretion, and exclusions and conditions apply."],
+  "BSA:57": ["primary evidence original document", "Primary evidence generally means the document produced for the court to inspect. The explanations cover multiple originals and certain digital records."],
+  "BSA:58": ["secondary evidence certified copies", "Secondary evidence includes certain certified copies and reproductions. The section lists different types. Whether one can be used depends on additional rules."],
+  "BSA:61": ["electronic digital record", "The electronic or digital form of a record alone does not justify rejecting it as evidence. Section 61 expressly refers to the requirements in section 63."],
+  "BSA:63": ["admissibility admissible electronic digital evidence certificate whatsapp screenshot screenshots emails", "Section 63 describes when computer output can be used as evidence and sets out certification requirements. A screenshot or message is not automatically admissible."],
+  "BSA:104": ["burden proof prove", "A party asking a court to decide a right or liability based on facts they assert generally has to prove those facts. Other provisions address particular situations."]
+}

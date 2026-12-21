@@ -1,0 +1,5 @@
+{
+  "BNS": {"title":"Bharatiya Nyaya Sanhita, 2023","sections":358,"edition":"2025-10-06","url":"https://indiacode.gov.in/server/api/core/bitstreams/8007a80e-259b-429d-9ca4-1a2f474b5000/content","sha256":"d4449e9995b21fd52627811d08f9d21feda6a3678b7e5355b651242d152167f5"},
+  "BNSS": {"title":"Bharatiya Nagarik Suraksha Sanhita, 2023","sections":531,"edition":"2025-10-06","url":"https://indiacode.gov.in/server/api/core/bitstreams/73f93470-5f6a-4f0f-bc23-1309e32b9554/content","sha256":"572c79880b9f8effc8fa6e39b864101835a0fb5d85b194b90a99d170121a0562"},
+  "BSA": {"title":"Bharatiya Sakshya Adhiniyam, 2023","sections":170,"edition":"2025-10-06","url":"https://indiacode.gov.in/server/api/core/bitstreams/fa0f7526-d871-41f2-a644-2a42952211f5/content","sha256":"554b2b4ae3d9f09bf31e6e1ba2b2cb8a4e7f4f5ffd6f3156736752cbbce116d5"}
+}

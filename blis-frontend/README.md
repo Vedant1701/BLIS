@@ -2,6 +2,6 @@
 
 The Next.js frontend requires the FastAPI service and PostgreSQL. Follow the [Windows setup and test guide](../SETUP.md).
 
-The browser calls same-origin /api routes. Next.js forwards them to BACKEND_API_URL, which defaults to http://127.0.0.1:8000. Restart the development server or rebuild when changing that value. The API owns authentication and role checks. Legal tools still use sample outputs.
+The browser calls same-origin /api routes. Next.js forwards them to BACKEND_API_URL, which defaults to http://127.0.0.1:8000. Restart the development server or rebuild when changing that value. The API owns authentication and role checks. The assistant and advocate research view use [the section index](../PHASE3.md). Other legal tools still have sample outputs.
 
 Navigation is defined in src/config/navigation.ts. The workspace loads its authenticated snapshot in src/features/workspace/index.tsx. Browser tests exercise all three roles against the production build using a disposable local database.

@@ -19,7 +19,7 @@ export type User = {
 export type Snapshot = {
   user: User;
   activity: Activity[];
-  questions: string[];
+  messages: import("@/features/legal-chat").ChatMessage[];
 };
 export class ApiError extends Error {
   constructor(
