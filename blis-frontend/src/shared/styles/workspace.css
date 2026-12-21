@@ -15,3 +15,10 @@
 .gate .small {font-size:13px;line-height:1.5}
 .workspace .modal p {white-space:pre-wrap;overflow-wrap:anywhere}
 .workspace .modal h2,.activity-item b,.account b,.welcome h1,.gate-card {overflow-wrap:anywhere;min-width:0}
+
+.law-reference{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:11px 13px;margin:10px 0 5px;border:1px solid var(--line);background:var(--soft);border-radius:9px;font-size:13px;color:var(--teal)}
+.law-reference span:last-child{display:inline-flex;align-items:center;gap:5px}
+.law-reference:hover{text-decoration:underline}
+.law-info{display:flex;margin-top:12px}
+.law-detail{margin:18px 0}
+.law-detail h3{font-size:15px;margin-top:3px}

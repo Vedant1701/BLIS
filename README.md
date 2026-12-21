@@ -1,6 +1,6 @@
 # BLIS - Bharat Legal Intelligence System
 
-**Phase 2 complete · Accounts, role-based access and saved workspaces**
+**Phase 3 in progress · Search Indian statutes by topic or section**
 
 ![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
@@ -14,9 +14,9 @@
 
 BLIS is an academic project for exploring Indian legal information. Citizens can register, sign in and save case titles, draft text, questions and preferences. Advocates and administrators have separate workspaces. Next.js serves the interface, FastAPI checks permissions, and PostgreSQL stores account data.
 
-**Legal answers are still examples.** The next milestone is to retrieve official legal text and verify citations. Use fictional data while testing.
+**Try `BNS 303` in the citizen assistant or advocate research workspace.** BLIS links to the page where the section starts in the India Code PDF. Search covers 1,059 sections of BNS, BNSS and BSA in editions dated 6 October 2025. Selected sections include short explanatory notes. Check the original text and later amendments. Use fictional data while testing.
 
-[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
+[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Section search](PHASE3.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
 
 ## Quick Start
 
@@ -26,7 +26,7 @@ BLIS is an academic project for exploring Indian legal information. Citizens can
 
 ### 1. Open the project and check PostgreSQL
 
-1. Extract the ZIP into a new folder or clone the repository. In VS Code, choose **File → Open Folder** and select the folder containing both `blis-backend` and `blis-frontend`.
+1. Extract the ZIP into a new folder or clone the repository. In VS Code, choose **File → Open Folder** and select the folder containing both `blis-backend` and `blis-frontend`. In the extracted ZIP, this is `BLIS-Phase3\BLIS`.
 2. Stop any older BLIS servers with **Ctrl+C**. Press **Win+R**, enter `services.msc` and start `postgresql-x64-19` if it is stopped.
 3. Reuse the `blis` and `blis_test` databases on `127.0.0.1:5432`. Back up important data before upgrading. For a fresh install, [create the login and databases](SETUP.md#1-prepare-a-local-database) first.
 
@@ -79,10 +79,7 @@ Open **[BLIS at localhost:3000](http://localhost:3000)**. Sign in or create a ci
 
 **To stop BLIS**, press **Ctrl+C** in each terminal. Leave PostgreSQL running.
 
-<details>
-<summary>Optional checks for the Phase 3 ZIP</summary>
-
-These checks apply only to the Phase 3 package containing `PHASE3.md`. The Phase 2 assistant uses sample answers.
+### Check section search
 
 Open **AI legal assistant** as a citizen and try the following searches. Refresh the page to confirm that saved results and citations remain visible.
 
@@ -91,8 +88,6 @@ Open **AI legal assistant** as a citizen and try the following searches. Refresh
 | `BNS 303` | Citation to PDF page 88 |
 | `Section 63` | A prompt to specify the Act |
 | `BSA 63` | Citation to PDF page 30 |
-
-</details>
 
 ## Portal features and previews
 
@@ -103,7 +98,7 @@ Open **AI legal assistant** as a citizen and try the following searches. Refresh
 
 - Account registration and secure session-based authentication
 - Personal case workspace and saved case titles
-- AI legal chat interface with saved questions
+- Statute search with saved questions, results and citations
 - Preliminary legal document drafting interface
 - IPC-to-BNS reference interface
 - Semantic precedent search interface
@@ -115,7 +110,7 @@ Open **AI legal assistant** as a citizen and try the following searches. Refresh
 ### Advocate Portal
 
 - Professional dashboard
-- AI-assisted legal research interface
+- Statute search with temporary results
 - Case management workspace
 - Client inquiry management
 - Legal document drafting
@@ -145,7 +140,13 @@ The following features use the live API and database.
 - Advocate profiles are private to their owners.
 - Citizen workspaces are isolated from each other.
 
-Legal research, AI answers, document analysis, verification, notifications, inquiries and administrative records remain demonstration implementations.
+The assistant uses a local, versioned PostgreSQL index. Search works without an API key or additional services. Read [how retrieval works](PHASE3.md) for coverage and limits.
+
+Generated answers, case-law search, document analysis, verification, notifications, inquiries and administrative records remain demonstration implementations.
+
+## Phase 3 verification
+
+On Linux, 16 API and retrieval tests, 13 browser tests and one restart test passed. The six retrieval tests also passed with pgvector enabled. An upgrade check preserved an existing Phase 2 account, case and question. See [test coverage](blis-frontend/VALIDATION.md).
 
 ## Phase 2 verification
 
@@ -187,7 +188,7 @@ Legal research, AI answers, document analysis, verification, notifications, inqu
 | Tailwind CSS | Styling |
 | CSS | Design tokens and responsive layouts |
 | FastAPI | Backend REST API |
-| PostgreSQL | Account and user-workspace persistence |
+| PostgreSQL | Accounts, workspaces and indexed statute references |
 | Argon2id | Password hashing |
 | Database sessions | Authentication and authorization |
 | Playwright | Browser testing |
@@ -204,7 +205,7 @@ Legal research, AI answers, document analysis, verification, notifications, inqu
 | RAG | Evidence-grounded legal assistance |
 | BM25 | Lexical legal document retrieval |
 
-Python, FastAPI, PostgreSQL and database sessions are implemented. Retrieval, cache and language-model components remain planned.
+PostgreSQL keyword search works today. An optional pgvector path compares weighted keyword vectors. Semantic embeddings, caching and language-model generation remain planned.
 
 ## Planned system architecture
 
@@ -252,12 +253,17 @@ BLIS/
 │   └── tests/
 ├── blis-backend/
 │   ├── main.py
+│   ├── research.py
+│   ├── build_index.py
+│   ├── corpus/
+│   ├── test_research.py
 │   ├── provision.py
 │   ├── requirements.txt
 │   ├── schema.sql
 │   ├── local_db.py
 │   ├── test_local_db.py
 │   └── test_api.py
+├── PHASE3.md
 ├── SETUP.md
 └── README.md
 ```
@@ -274,15 +280,15 @@ BLIS/
 | Administrator portal | UI prototype ready |
 | Responsive interface | Implemented |
 | Dark mode | Implemented |
-| AI legal chat | Demonstration implementation |
+| Legal assistant | Section and topic search with India Code citations |
 | Statutory cross-referencing | UI prototype |
 | Document drafting | Editable sample outlines, saved text and TXT export |
 | Advocate discovery | Demonstration implementation |
 | Authentication | Implemented |
 | Role-based authorization | Implemented |
-| PostgreSQL persistence | Implemented for accounts and saved workspaces |
+| PostgreSQL persistence | Implemented for accounts, saved workspaces and section search |
 | RAG integration | Planned |
-| Frontend-backend integration | Implemented for accounts and saved workspaces |
+| Frontend-backend integration | Implemented for accounts, saved workspaces and section search |
 | Multilingual translation | Planned |
 | Production deployment | Planned |
 
@@ -302,10 +308,12 @@ Validation details are documented in [blis-frontend/VALIDATION.md](blis-frontend
 
 ### Phase 3 and beyond
 
-- [ ] Prepare a versioned corpus from official Indian legal sources
-- [ ] Evaluate pgvector and section-level embeddings with PostgreSQL
+- [x] Index section numbers, heading keywords and PDF pages for BNS, BNSS and BSA
+- [x] Link search results to dated India Code editions and store citizen citations
+- [x] Test PostgreSQL ranking with and without pgvector
+- [ ] Review amendments, expand full-text coverage and evaluate semantic embeddings
 - [ ] Hybrid RAG implementation
-- [ ] Citation verification
+- [ ] Verify each generated claim against supporting text and obtain independent legal review
 - [ ] Security and performance testing
 - [ ] Production deployment
 
@@ -338,9 +346,9 @@ Validation details are documented in [blis-frontend/VALIDATION.md](blis-frontend
 
 **Academic Year:** 2026-2027
 
-## Proposed legal knowledge sources
+## Indexed and proposed legal knowledge sources
 
-- [India Code](https://www.indiacode.nic.in/)
+- [India Code](https://indiacode.gov.in/) · Three Acts indexed. The remaining sources are planned.
 - [Supreme Court of India](https://www.sci.gov.in/)
 - [eCourts Services](https://ecourts.gov.in/)
 - [National Judicial Data Grid](https://njdg.ecourts.gov.in/)

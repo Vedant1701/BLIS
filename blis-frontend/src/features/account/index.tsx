@@ -289,10 +289,10 @@ const tables: Record<
   },
   "legal-sources": {
     title: "Legal sources",
-    description: "Monitor the proposed legal corpus catalog.",
+    description: "Review indexed editions and planned sources.",
     columns: ["Source", "Category", "Status"],
     rows: [
-      ["India Code", "Statutes", "Not connected"],
+      ["India Code", "BNS, BNSS and BSA", "Indexed · 6 Oct 2025"],
       ["Supreme Court of India", "Judgments", "Not connected"],
       ["Official gazettes", "Updates", "Not connected"],
     ],

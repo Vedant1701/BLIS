@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
+import research
 import psycopg
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -34,6 +35,7 @@ def initialize():
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(8832562)")
         db.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf8"))
+        research.seed(db)
 
 
 @asynccontextmanager
@@ -242,8 +244,11 @@ def load(auth=Depends(workspace)):
         "SELECT title,kind,body,'Saved' AS status FROM activity WHERE owner_id=%s ORDER BY id DESC",
         owner,
     ).fetchall()
-    questions = db.execute("SELECT question FROM messages WHERE owner_id=%s ORDER BY id", owner)
-    return {"user": user, "activity": activity, "questions": [r["question"] for r in questions]}
+    rows = db.execute("SELECT question,research FROM messages WHERE owner_id=%s ORDER BY id", owner)
+    messages = [{"question": r["question"], **(r["research"] or research.no_match(
+        "Saved before section search was added. Ask again to look up the source."))} for r in rows]
+    return {"user": user, "activity": activity, "questions": [r["question"] for r in messages],
+            "messages": messages}
 
 
 @app.post("/api/workspace/{role}/cases", status_code=201)
@@ -267,8 +272,15 @@ def ask(data: Message, auth=Depends(workspace)):
     db, user = auth
     if user["role"] != "citizen":
         raise HTTPException(403, "Citizen chat only.")
-    db.execute("INSERT INTO messages(owner_id,question) VALUES (%s,%s)", (user["id"], data.question))
-    return data
+    reply = research.search(db, data.question)
+    db.execute("INSERT INTO messages(owner_id,question,research) VALUES (%s,%s,%s)",
+               (user["id"], data.question, Jsonb(reply)))
+    return {"question": data.question, **reply}
+
+
+@app.post("/api/workspace/{role}/search")
+def search_sections(data: Message, auth=Depends(personal)):
+    return research.search(auth[0], data.question)
 
 
 @app.put("/api/workspace/{role}/preferences")

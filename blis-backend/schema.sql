@@ -34,3 +34,15 @@ CREATE INDEX IF NOT EXISTS user_messages ON messages(owner_id,id);
 CREATE TABLE IF NOT EXISTS login_attempts (
     email text PRIMARY KEY, attempts int NOT NULL, until timestamptz NOT NULL
 );
+
+-- Phase 3. Preserve the original question and freeze the response seen at send time.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS research jsonb;
+CREATE TABLE IF NOT EXISTS legal_sections (
+    revision text NOT NULL,
+    act text NOT NULL,
+    section_no integer NOT NULL CHECK(section_no>0),
+    pdf_page integer NOT NULL CHECK(pdf_page>0),
+    keywords tsvector NOT NULL,
+    PRIMARY KEY (revision, act, section_no)
+);
+CREATE INDEX IF NOT EXISTS legal_keywords ON legal_sections USING gin(keywords);

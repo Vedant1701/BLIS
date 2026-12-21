@@ -11,7 +11,7 @@ import { Badge, Button, Icon, Notice, Panel } from "@/shared/ui";
 import {
   ChatScreen,
   ChatMessage,
-  demoAnswer,
+  Lookup,
   SourceContent,
 } from "@/features/legal-chat";
 import {
@@ -74,7 +74,7 @@ const tools = [
     color: "teal",
   },
 ];
-type Modal = { title: string; body: string; source?: boolean };
+type Modal = { title: string; body: string; source?: ChatMessage };
 type State = {
   route: Route;
   messages: ChatMessage[];
@@ -102,7 +102,7 @@ export class Workspace extends React.Component<
 > {
   state: State = {
     route: this.props.initialRoute,
-    messages: this.props.initial.questions.map(demoAnswer),
+    messages: this.props.initial.messages,
     activity: this.props.initial.activity,
     mobile: false,
     dark: this.props.initial.user.dark,
@@ -452,23 +452,29 @@ export class Workspace extends React.Component<
     switch (page) {
       case "dashboard":
         return this.dashboard();
+      case "research":
       case "chat":
         return (
           <ChatScreen
             messages={this.state.messages}
+            advocate={role === "advocate"}
             onSend={(q) =>
-              this.save<{ question: string }>(
-                "messages",
+              this.save<Lookup>(
+                role === "advocate" ? "search" : "messages",
                 "POST",
                 { question: q },
                 (data) =>
                   this.setState((s) => ({
-                    messages: [...s.messages, demoAnswer(data.question)],
+                    messages: [...s.messages, { ...data, question: q }],
                   })),
-                "Question saved",
+                role === "advocate" ? "Search complete" : "Question saved",
               )
             }
             onClear={() => {
+              if (role === "advocate") {
+                this.setState({ messages: [] });
+                return;
+              }
               if (
                 this.state.messages.length &&
                 window.confirm("Delete the saved chat and start again?")
@@ -481,9 +487,13 @@ export class Workspace extends React.Component<
                   "Chat cleared",
                 );
             }}
-            onSource={() =>
+            onSource={(message) =>
               this.setState({
-                modal: { title: "Source information", body: "", source: true },
+                modal: {
+                  title: "Source information",
+                  body: "",
+                  source: message,
+                },
               })
             }
           />
@@ -495,7 +505,6 @@ export class Workspace extends React.Component<
         return <UploadScreen key={page} kind={page} />;
       case "statutory-mapping":
       case "precedents":
-      case "research":
         return (
           <ResearchScreen key={page} mapping={page === "statutory-mapping"} />
         );
@@ -741,7 +750,7 @@ export class Workspace extends React.Component<
                 onClick={() =>
                   this.open(
                     "About BLIS",
-                    "Bharat Legal Intelligence System is an academic legal-information prototype. Legal answers are examples. Only use fictional case data.",
+                    "Bharat Legal Intelligence System is an academic legal-information prototype. Check section references against India Code and later amendments. Only use fictional case data.",
                   )
                 }
               >
@@ -782,7 +791,7 @@ export class Workspace extends React.Component<
                 <Button onClick={this.signOut}>Sign out</Button>
               </>
             ) : this.state.modal?.source ? (
-              <SourceContent />
+              <SourceContent message={this.state.modal.source} />
             ) : (
               <p>{this.state.modal?.body}</p>
             )}

@@ -78,12 +78,13 @@ class LocalDatabase(unittest.TestCase):
                 for table, fields in (
                     ("cases", {"title":"Fictional case"}),
                     ("drafts", {"title":"Outline", "body":"Fictional details"}),
-                    ("messages", {"question":"What is a sample?"}),
+                    ("messages", {"question":"BNSS 173"}),
                 ):
                     self.assertEqual(client.post(endpoint+"/"+table, json=fields).status_code, 201)
                 before = client.get(endpoint).json()
                 self.assertEqual(len(before["activity"]), 2)
-                self.assertEqual(before["questions"], ["What is a sample?"])
+                self.assertEqual(before["questions"], ["BNSS 173"])
+                self.assertEqual(before["messages"][0]["sources"][0]["page"], 69)
                 stop_api(proc)
                 launch("stop")
                 proc = api()

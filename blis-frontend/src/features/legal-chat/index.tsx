@@ -1,39 +1,63 @@
 "use client";
 import React from "react";
 import { Badge, Button, Icon, Notice, Panel } from "@/shared/ui";
-export type ChatMessage = {
-  question: string;
-  answer: string;
-  status: "demo" | "insufficient";
+export type Citation = {
+  act: string;
+  section: number;
+  title: string;
+  page: number;
+  edition: string;
+  url: string;
 };
+export type Lookup = {
+  answer: string;
+  sources: Citation[];
+  mode: "section" | "keywords" | "hybrid" | "unmatched";
+};
+export type ChatMessage = Lookup & { question: string };
 export const prompts = [
-  "How do I find consumer rights information?",
-  "Where can I read an official statute?",
-  "What documents should I organize before a consultation?",
+  "What is theft?",
+  "How do I file an FIR?",
+  "BSA Section 63",
 ];
-export function demoAnswer(question: string): ChatMessage {
-  const q = question.toLowerCase();
-  return {
-    question,
-    status: "insufficient",
-    answer: q.includes("consumer")
-      ? "For consumer-rights research, start with the official Consumer Protection Act, 2019, and locate the relevant provisions. Keep purchase records and correspondence organized. This demo cannot determine which provisions apply to your situation."
-      : q.includes("statute")
-        ? "India Code is a useful starting point for locating official Acts and rules. Check the title, amendment history and effective date before relying on a provision. This demo does not retrieve or verify statutory text."
-        : "This prototype cannot retrieve or verify legal evidence yet. You can organize your documents, note the relevant dates and questions, and consult an appropriate qualified professional for case-specific guidance.",
-  };
+function Reference({ source }: { source: Citation }) {
+  return (
+    <a
+      className="law-reference"
+      href={source.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <span>
+        <b>
+          {source.act} §{source.section}
+        </b>{" "}
+        · PDF p. {source.page}
+      </span>
+      <span>
+        India Code <Icon name="external" size={14} />
+      </span>
+    </a>
+  );
 }
 export function ChatScreen({
   messages,
+  advocate = false,
   onSend,
   onClear,
   onSource,
 }: {
   messages: ChatMessage[];
+  advocate?: boolean;
   onSend: (q: string) => Promise<boolean>;
   onClear: () => void;
-  onSource: () => void;
+  onSource: (message: ChatMessage) => void;
 }) {
+  const scroll = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = scroll.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
   return (
     <div className="chat-layout">
       <Panel className="chat-history">
@@ -51,7 +75,9 @@ export function ChatScreen({
           </div>
         </div>
         <p className="muted small">
-          Questions are saved. Replies are generated from demo templates.
+          {advocate
+            ? "Searches stay in this tab until you clear them or sign out."
+            : "Questions and results are saved to your account."}
         </p>
       </Panel>
       <Panel className="chat-main">
@@ -60,12 +86,10 @@ export function ChatScreen({
             <Icon name="spark" />
           </span>
           <div>
-            <h3>BLIS legal assistant</h3>
-            <small className="muted">
-              Source-grounded workflow · demo mode
-            </small>
+            <h3>{advocate ? "Statute research" : "BLIS legal assistant"}</h3>
+            <small className="muted">BNS · BNSS · BSA</small>
           </div>
-          <Badge tone="amber">Demo</Badge>
+          <Badge tone="blue">India Code</Badge>
           <button
             className="btn secondary mobile-chat-new"
             onClick={onClear}
@@ -74,7 +98,7 @@ export function ChatScreen({
             <Icon name="plus" size={16} /> New
           </button>
         </div>
-        <div className="chat-scroll" aria-live="polite">
+        <div ref={scroll} className="chat-scroll" aria-live="polite">
           {!messages.length ? (
             <div className="chat-welcome">
               <div className="chat-orb">
@@ -82,8 +106,8 @@ export function ChatScreen({
               </div>
               <h2>How can BLIS help?</h2>
               <p>
-                Explore legal information in plain language. Try a sample
-                question to see the proposed answer and evidence interface.
+                Search 1,059 sections by topic or Act and number. The index uses
+                the 6 October 2025 editions.
               </p>
               <div className="prompt-list">
                 {prompts.map((p) => (
@@ -104,10 +128,29 @@ export function ChatScreen({
                   </span>
                   <div>
                     <div className="message-title">
-                      BLIS <Badge tone="amber">Evidence not verified</Badge>
+                      BLIS{" "}
+                      <Badge tone={m.sources.length ? "blue" : "amber"}>
+                        {m.mode === "section"
+                          ? "Section lookup"
+                          : m.sources.length
+                            ? "Topic match"
+                            : "No match"}
+                      </Badge>
                     </div>
                     <p>{m.answer}</p>
-                    <button className="text-link" onClick={onSource}>
+                    {m.sources[0] && (
+                      <>
+                        <Reference source={m.sources[0]} />
+                        <small className="muted">
+                          Edition {m.sources[0].edition} · Check later
+                          amendments
+                        </small>
+                      </>
+                    )}
+                    <button
+                      className="text-link law-info"
+                      onClick={() => onSource(m)}
+                    >
                       <Icon name="book" size={16} /> Source information{" "}
                       <Icon name="chevron" size={14} />
                     </button>
@@ -148,39 +191,56 @@ export function ChatScreen({
           </button>
         </form>
         <p className="chat-disclaimer">
-          Illustrative responses only. Do not enter real personal or
-          confidential information.
+          Research only. Read the full section and exceptions. Keep personal
+          details out of searches.
         </p>
       </Panel>
     </div>
   );
 }
-export function SourceContent() {
+export function SourceContent({ message }: { message: ChatMessage }) {
   return (
     <>
-      <Badge tone="amber">Not verified</Badge>
-      <h3>Official legal sources</h3>
-      <p>
-        These are research starting points, not citations verified against a
-        generated answer. Live retrieval is not connected.
-      </p>
-      <a
-        className="source-link"
-        href="https://www.indiacode.nic.in/"
-        target="_blank"
-        rel="noreferrer"
-      >
-        India Code <Icon name="external" size={16} />
-      </a>
-      <a
-        className="source-link"
-        href="https://www.sci.gov.in/"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Supreme Court of India <Icon name="external" size={16} />
-      </a>
-      <Notice>Never rely on a demo response as legal advice.</Notice>
+      {message.sources.length ? (
+        <>
+          <p>
+            {message.mode === "section"
+              ? "Exact section number"
+              : "Ranked topic matches"}{" "}
+            · India Code
+          </p>
+          {message.sources.map((s, i) => (
+            <section key={s.act + s.section} className="law-detail">
+              <small className="muted">
+                {i === 0 ? "Primary result" : "Related section"} · Edition{" "}
+                {s.edition}
+              </small>
+              <h3>{s.title}</h3>
+              <Reference source={s} />
+            </section>
+          ))}
+          <Notice>
+            The page link opens the start of the section. Notes cover selected
+            topics only. Check the full text, exceptions and later amendments
+            before relying on it.
+          </Notice>
+        </>
+      ) : (
+        <>
+          <p>
+            This search returned no citation. Include the Act abbreviation and
+            section number, such as BNS 303.
+          </p>
+          <a
+            className="source-link"
+            href="https://indiacode.gov.in/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Search India Code <Icon name="external" size={16} />
+          </a>
+        </>
+      )}
     </>
   );
 }
