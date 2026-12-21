@@ -225,11 +225,41 @@ test("research previews, rights, file validation and links", async ({
   await page.getByLabel("Search legal research").fill("IPC");
   await button(page, "Search").click();
   await expect(page.getByText("Indian Penal Code (IPC)")).toBeVisible();
-  await expect(page.getByText("Section mapping unavailable")).toHaveCount(1);
+  for (const [query, target] of [
+    ["IPC 420", "BNS §318"],
+    ["IPC 498-A", "BNS §86"],
+    ["BNS 303", "IPC §379"],
+  ]) {
+    await page.getByLabel("Search legal research").fill(query);
+    await button(page, "Search").click();
+    await expect(page.getByText(target, { exact: true })).toBeVisible();
+  }
+  await page.getByLabel("Search legal research").fill("BNS 999");
+  await button(page, "Search").click();
+  await expect(page.getByText(/No verified pair/)).toBeVisible();
   await page.goto("/citizen/precedents");
   await page.getByLabel("Search legal research").fill("Fictional topic");
   await button(page, "Search").click();
-  await expect(page.getByText("Live search is not connected")).toBeVisible();
+  await expect(page.getByText("Choose judgments to search")).toBeVisible();
+  await page.getByLabel("Choose judgments").setInputFiles([
+    {
+      name: "one.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("The fictional case involved rental arrears."),
+    },
+    {
+      name: "two.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("A claim for damages."),
+    },
+  ]);
+  await expect(page.getByText("2 judgments loaded")).toBeVisible();
+  await page.getByLabel("Search legal research").fill("rental arrears");
+  await button(page, "Search").click();
+  await expect(page.getByText("one.txt")).toBeVisible();
+  await expect(page.getByText("two.txt")).not.toBeVisible();
+  await button(page, "Clear files").click();
+  await expect(page.getByText("one.txt")).not.toBeVisible();
   await page.goto("/citizen/rights");
   await page.getByText("Consumer awareness", { exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Purchase records");
@@ -240,17 +270,28 @@ test("research previews, rights, file validation and links", async ({
     await file.setInputFiles({
       name: "sample.csv",
       mimeType: "text/csv",
-      buffer: Buffer.from("fiction"),
+      buffer: Buffer.from(
+        "The applicant filed a fictional claim. The agreement must be paid within 10 days. The petition is dismissed.",
+      ),
     });
     await expect(page.getByText(/Select a PDF/)).toBeVisible();
-    await expect(button(page, "Preview analysis workflow")).toBeDisabled();
+    const action =
+      item === "judgments" ? "Summarize judgment" : "Analyze document";
+    await expect(button(page, action)).toBeDisabled();
     await file.setInputFiles({
       name: "sample.txt",
       mimeType: "text/plain",
-      buffer: Buffer.from("fiction"),
+      buffer: Buffer.from(
+        "The applicant filed a fictional claim. The agreement must be paid within 10 days. The petition is dismissed.",
+      ),
     });
-    await button(page, "Preview analysis workflow").click();
-    await expect(page.getByText(/No OCR/)).toBeVisible();
+    await button(page, action).click();
+    await expect(page.locator(".document-output")).toContainText(
+      item === "judgments" ? "petition is dismissed" : "paid within 10 days",
+    );
+    await expect(page.locator(".document-output")).toContainText("Paragraph 1");
+    await button(page, "Clear file").click();
+    await expect(page.locator(".document-output")).toHaveCount(0);
   }
   await page.goto("/citizen/unknown");
   await expect(page.getByText("Page not found")).toBeVisible();
@@ -372,4 +413,68 @@ test("follow-up selects text from the requested section", async ({ page }) => {
     "No clear supporting text",
   );
   await expect(page.locator(".follow-up blockquote")).toHaveCount(0);
+});
+
+test("read a PDF, round-trip an editable draft and reject malformed documents", async ({
+  page,
+}) => {
+  await citizen(page);
+  await page.goto("/citizen/drafting");
+  await page.getByLabel("Subject").fill("Test & demo");
+  await page.getByLabel("Background").fill("A contract");
+  await page.getByLabel("Requested outcome").fill("Written response");
+  await button(page, "Generate sample outline").click();
+  await page
+    .getByLabel("Editable draft preview")
+    .fill(
+      "The owner and tenant agree.\nPayment must arrive within 15 days.\nTermination requires notice & consent.",
+    );
+  const pending = page.waitForEvent("download");
+  await button(page, "Download DOCX").click();
+  const saved = await pending;
+  const { readFile } = await import("node:fs/promises");
+  const bytes = await readFile(await saved.path());
+  const doc = await page.context().newPage();
+  await doc.setContent("<p>The fictional petition is hereby dismissed.</p>");
+  const pdf = await doc.pdf();
+  await doc.close();
+  await page.goto("/citizen/documents");
+  let transmitted = false;
+  page.on("request", (req) => {
+    if (req.postDataBuffer()?.length) transmitted = true;
+  });
+  const input = page.getByLabel("Choose sample file");
+  await input.setInputFiles({
+    name: "draft.docx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: bytes,
+  });
+  await button(page, "Analyze document").click();
+  await expect(page.locator(".document-output")).toContainText(
+    "Termination requires notice & consent.",
+  );
+  await expect(page.locator(".document-output")).toContainText("Paragraph 2");
+  await input.setInputFiles({
+    name: "orders.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf,
+  });
+  await button(page, "Analyze document").click();
+  await expect(page.locator(".document-output")).toContainText(
+    "petition is hereby dismissed",
+    { timeout: 15000 },
+  );
+  await expect(page.locator(".document-output")).toContainText("Page 1");
+  for (const name of ["broken.pdf", "broken.docx", "broken.txt"]) {
+    await input.setInputFiles({
+      name,
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from([0, 0, 1]),
+    });
+    await button(page, "Analyze document").click();
+    await expect(page.locator(".error-text")).toBeVisible();
+    await expect(page.locator(".document-output")).toHaveCount(0);
+  }
+  expect(transmitted).toBeFalsy();
 });

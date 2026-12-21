@@ -29,3 +29,7 @@
 .follow-up { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
 .follow-up textarea { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 10px; color: inherit; background: transparent; padding: 10px; resize: vertical; font: inherit; }
 .follow-up .btn { justify-self: start; }
+.document-output blockquote { margin: 14px 0; padding-left: 12px; border-left: 2px solid var(--teal); overflow-wrap: anywhere; }
+.document-output blockquote small { color: var(--teal); font-weight: 600; }
+.document-output blockquote p { line-height: 1.65; margin: 4px 0; }
+.upload-zone b { overflow-wrap: anywhere; max-width: 100%; }
