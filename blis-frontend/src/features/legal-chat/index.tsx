@@ -8,11 +8,13 @@ export type Citation = {
   page: number;
   edition: string;
   url: string;
+  heading?: string;
+  excerpt?: string;
 };
 export type Lookup = {
   answer: string;
   sources: Citation[];
-  mode: "section" | "keywords" | "hybrid" | "unmatched";
+  mode: "section" | "keywords" | "hybrid" | "semantic" | "unmatched";
 };
 export type ChatMessage = Lookup & { question: string };
 export const prompts = [
@@ -132,9 +134,11 @@ export function ChatScreen({
                       <Badge tone={m.sources.length ? "blue" : "amber"}>
                         {m.mode === "section"
                           ? "Section lookup"
-                          : m.sources.length
-                            ? "Topic match"
-                            : "No match"}
+                          : m.mode === "semantic"
+                            ? "Semantic match"
+                            : m.sources.length
+                              ? "Topic match"
+                              : "No match"}
                       </Badge>
                     </div>
                     <p>{m.answer}</p>
@@ -206,7 +210,9 @@ export function SourceContent({ message }: { message: ChatMessage }) {
           <p>
             {message.mode === "section"
               ? "Exact section number"
-              : "Ranked topic matches"}{" "}
+              : message.mode === "semantic"
+                ? "Ranked by meaning and keywords"
+                : "Ranked topic matches"}{" "}
             · India Code
           </p>
           {message.sources.map((s, i) => (
@@ -216,6 +222,15 @@ export function SourceContent({ message }: { message: ChatMessage }) {
                 {s.edition}
               </small>
               <h3>{s.title}</h3>
+              {s.excerpt && (
+                <details className="source-extract">
+                  <summary>{s.heading || "Read an extract"}</summary>
+                  <blockquote>{s.excerpt}</blockquote>
+                  <small>
+                    Partial PDF extract · The link opens the section start.
+                  </small>
+                </details>
+              )}
               <Reference source={s} />
             </section>
           ))}

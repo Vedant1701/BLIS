@@ -76,3 +76,40 @@ class Research(unittest.TestCase):
         self.assertEqual(self.client.post(endpoint,json=data).json()["mode"],"section")
         self.assertEqual(self.client.post(self.url+"/search",json=data).status_code,403)
         self.assertEqual(self.client.get("/api/workspace/advocate").json()["messages"],[])
+
+    @unittest.skipUnless(research.semantic.load(research.REVISION), "Run prepare_search.py for MiniLM")
+    def test_semantic_queries(self):
+        index = research.semantic.load(research.REVISION)
+        with main.connect() as db:
+            for q, code, number in [
+                ("Someone took my bicycle without my permission", "BNS", 303),
+                ("Can I speak to an attorney while being questioned by police?", "BNSS", 38),
+                ("Who has to establish the facts in court?", "BSA", 104),
+                ("A person grabbed my handbag and ran away", "BNS", 304),
+                ("What happens if a witness cannot speak?", "BSA", 125),
+                ("Can text messages be used in court?", "BSA", 63),
+                ("Someone tricked me into sending money", "BNS", 318),
+                ("My friend has been detained, should the police inform the family?", "BNSS", 48),
+            ]:
+                with self.subTest(question=q):
+                    result = research.search(db, q)
+                    self.assertEqual(result["mode"], "semantic")
+                    top = result["sources"][0]
+                    self.assertEqual((top["act"], top["section"]), (code, number))
+                    self.assertEqual(index.docs[top["passage"]][4], top["excerpt"])
+                    self.assertEqual(index.revision, result["passage_revision"])
+            for q in ["How to book train tickets?", "Can I get a divorce?", "weather tomorrow",
+                      "IPC 420", "Section 63", "BNS and BSA 63"]:
+                self.assertEqual(research.search(db, q)["mode"], "unmatched", q)
+            scoped = research.search(db, "BSA confession to police")
+            self.assertTrue(scoped["sources"])
+            self.assertTrue(all(s["act"] == "BSA" for s in scoped["sources"]))
+
+    @unittest.skipUnless(research.semantic.load(research.REVISION), "Run prepare_search.py for MiniLM")
+    def test_stale_index_and_corrupt_download(self):
+        from encoder import HOME, verify
+        from semantic import SearchIndex
+        with self.assertRaises(ValueError):
+            SearchIndex(HOME / "passages.npz", "another-revision")
+        with self.assertRaises(ValueError):
+            verify(b"unexpected edition", research.SOURCES["BNS"]["sha256"])

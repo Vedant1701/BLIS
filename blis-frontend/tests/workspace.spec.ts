@@ -331,3 +331,23 @@ test("advocate research is transient", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("How can BLIS help?")).toBeVisible();
 });
+
+test("semantic search preserves evidence after refresh", async ({ page }) => {
+  test.skip(
+    process.env.BLIS_TEST_SEMANTIC !== "1",
+    "Requires the prepared index",
+  );
+  await citizen(page);
+  await page.goto("/citizen/chat");
+  await page
+    .getByRole("textbox", { name: "Ask a legal question" })
+    .fill("What happens if a witness cannot speak?");
+  await button(page, "Send question").click();
+  await expect(page.getByText("Semantic match", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("BSA §125", { exact: true })).toBeVisible();
+  await button(page, "Source information").click();
+  const extract = page.locator(".source-extract").first();
+  await extract.locator("summary").click();
+  await expect(extract.locator("blockquote")).toContainText("125.");
+});

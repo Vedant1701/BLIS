@@ -1,6 +1,6 @@
 # BLIS - Bharat Legal Intelligence System
 
-**Phase 3 in progress · Search Indian statutes by topic or section**
+**Phase 4 · Local semantic search for Indian statutes**
 
 ![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
@@ -16,7 +16,7 @@ BLIS is an academic project for exploring Indian legal information. Citizens can
 
 **Try `BNS 303` in the citizen assistant or advocate research workspace.** BLIS links to the page where the section starts in the India Code PDF. Search covers 1,059 sections of BNS, BNSS and BSA in editions dated 6 October 2025. Selected sections include short explanatory notes. Check the original text and later amendments. Use fictional data while testing.
 
-[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Section search](PHASE3.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
+[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Section search](PHASE3.md) · [Semantic search](PHASE4.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
 
 ## Quick Start
 
@@ -26,7 +26,7 @@ BLIS is an academic project for exploring Indian legal information. Citizens can
 
 ### 1. Open the project and check PostgreSQL
 
-1. Extract the ZIP into a new folder or clone the repository. In VS Code, choose **File → Open Folder** and select the folder containing both `blis-backend` and `blis-frontend`. In the extracted ZIP, this is `BLIS-Phase3\BLIS`.
+1. Extract the ZIP into a new folder or clone the repository. In VS Code, choose **File → Open Folder** and select the folder containing both `blis-backend` and `blis-frontend`.
 2. Stop any older BLIS servers with **Ctrl+C**. Press **Win+R**, enter `services.msc` and start `postgresql-x64-19` if it is stopped.
 3. Reuse the `blis` and `blis_test` databases on `127.0.0.1:5432`. Back up important data before upgrading. For a fresh install, [create the login and databases](SETUP.md#1-prepare-a-local-database) first.
 
@@ -80,6 +80,8 @@ Open **[BLIS at localhost:3000](http://localhost:3000)**. Sign in or create a ci
 **To stop BLIS**, press **Ctrl+C** in each terminal. Leave PostgreSQL running.
 
 ### Check section search
+
+To search full passages with an English sentence model, [enable semantic search](PHASE4.md). The standard setup supports the checks below.
 
 Open **AI legal assistant** as a citizen and try the following searches. Refresh the page to confirm that saved results and citations remain visible.
 
@@ -188,6 +190,7 @@ On Linux, 16 API and retrieval tests, 13 browser tests and one restart test pass
 | Tailwind CSS | Styling |
 | CSS | Design tokens and responsive layouts |
 | FastAPI | Backend REST API |
+| MiniLM and ONNX Runtime | Optional local embeddings with NumPy or pgvector |
 | PostgreSQL | Accounts, workspaces and indexed statute references |
 | Argon2id | Password hashing |
 | Database sessions | Authentication and authorization |
@@ -198,14 +201,13 @@ On Linux, 16 API and retrieval tests, 13 browser tests and one restart test pass
 
 | Technology | Purpose |
 |---|---|
-| Vector database | Semantic legal retrieval |
 | Redis | Caching and session support |
 | Legal-BERT / BGE | Legal text embeddings |
 | LLM | Natural-language response generation |
 | RAG | Evidence-grounded legal assistance |
 | BM25 | Lexical legal document retrieval |
 
-PostgreSQL keyword search works today. An optional pgvector path compares weighted keyword vectors. Semantic embeddings, caching and language-model generation remain planned.
+Exact section lookup and keyword retrieval work without the optional model. See the [semantic search guide](PHASE4.md) for source checks and limitations.
 
 ## Planned system architecture
 
@@ -311,7 +313,8 @@ Validation details are documented in [blis-frontend/VALIDATION.md](blis-frontend
 - [x] Index section numbers, heading keywords and PDF pages for BNS, BNSS and BSA
 - [x] Link search results to dated India Code editions and store citizen citations
 - [x] Test PostgreSQL ranking with and without pgvector
-- [ ] Review amendments, expand full-text coverage and evaluate semantic embeddings
+- [x] Index section passages and add local semantic retrieval with and without pgvector
+- [ ] Review later amendments and expand coverage beyond the indexed sections
 - [ ] Hybrid RAG implementation
 - [ ] Verify each generated claim against supporting text and obtain independent legal review
 - [ ] Security and performance testing

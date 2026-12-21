@@ -6,6 +6,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+import semantic
+
 ROOT = Path(__file__).with_name("corpus")
 FILES = [(ROOT / name).read_text(encoding="utf8").encode("utf8") for name in ("sources.json", "index.json", "notes.json")]
 SOURCES, INDEX, NOTES = map(json.loads, FILES)
@@ -56,12 +58,18 @@ def seed(db):
                                 "ON CONFLICT DO NOTHING",
                                 ((REVISION,a,n,vector(words)) for (a,n),(_,words) in ROWS.items()))
 
+    index = semantic.load(REVISION)
+    if index:
+        index.seed(db, ROWS, vector_available(db))
+
 
 def no_match(reason):
     return {"answer": reason, "sources": [], "mode": "unmatched"}
 
 
 def search(db, question):
+    index = semantic.load(REVISION)
+    hits = {}
     text = question.lower()
     for code, source in SOURCES.items():
         text = text.replace(source["title"].split(",")[0].lower(), code.lower())
@@ -91,7 +99,7 @@ def search(db, question):
         terms = set(re.findall("[a-z]{3,}", text)) - SKIP
         terms -= {"bnss", "bns", "bsa"}
         terms = {w for w in terms if w in FREQ}
-        if not terms or len(terms)>12:
+        if (not terms and not index) or len(terms) > 12:
             return no_match("No clear match. Try a specific topic such as theft, anticipatory bail or electronic evidence.")
         use_vectors = vector_available(db) and db.execute(
             "SELECT to_regclass('legal_vectors') AS v").fetchone()["v"] is not None
@@ -103,7 +111,7 @@ def search(db, question):
             params.append(vector(terms))
         params.extend([REVISION, act, act])
         # Only fixed SQL fragments are interpolated. User terms are bound parameters.
-        candidates = db.execute(f"""
+        candidates = [] if not terms else db.execute(f"""
             WITH query AS (SELECT to_tsquery('english',%s) AS q)
             SELECT act,section_no,pdf_page,ts_rank(keywords,q) AS rank,{score} AS similarity
             FROM legal_sections {join} CROSS JOIN query
@@ -121,6 +129,12 @@ def search(db, question):
         candidates.sort(key=relevance, reverse=True)
         results = [r for r in candidates if relevance(r) >= 0.65][:3]
         mode = "hybrid" if use_vectors else "keywords"
+        if index:
+            focused = any(terms <= set(note[0].split()) for note in NOTES.values()) if terms else False
+            results, hits, used = semantic.combine(
+                index, db, text, act, use_vectors, results, terms, ROWS, focused)
+            if used:
+                mode = "semantic"
     sources = []
     for r in results:
         code, num, page = r["act"], r["section_no"], r["pdf_page"]
@@ -129,6 +143,9 @@ def search(db, question):
         metadata = SOURCES[code]
         sources.append({"act":code, "section":num, "page":page, "title":metadata["title"],
                         "edition":metadata["edition"], "url":metadata["url"]+f"#page={page}"})
+        if index:
+            pos = hits.get((code, num), (None, None))[1]
+            sources[-1].update(index.passage((code, num), pos))
     if not sources:
         return no_match("No reliable section match. Try one Act and number, such as BSA 63.")
     first = sources[0]
@@ -137,4 +154,9 @@ def search(db, question):
     lead = f"{first['act']} §{first['section']}"
     answer = (f"{lead} — {note[1]}" if note else
               f"Open {lead} on page {first['page']} of the official PDF. This index has no plain-language note for that section.")
-    return {"answer":answer,"sources":sources,"mode":mode,"revision":REVISION}
+    if index and not note:
+        answer = f"{lead} · {first['heading']}. Open the source to read the complete section."
+    if mode == "semantic":
+        answer = "Possible topic match. " + answer
+    return {"answer":answer,"sources":sources,"mode":mode,"revision":REVISION,
+            **({"passage_revision": index.revision} if index else {})}

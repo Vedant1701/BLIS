@@ -26,3 +26,9 @@ Other legal tools still use sample outputs. HTTP failures for the two retry scen
 The project owner confirmed five checks on Windows with Python 3.13 and PostgreSQL 19. A citizen could save a fictional case, retrieve it after refresh and retrieve it again after signing out and back in. The citizen could not open the admin dashboard. A second citizen account could not see the first account’s case. This run used the existing database service and the Python implementation of Psycopg. The optional Windows launcher was not tested on Windows.
 
 See [SETUP.md](../SETUP.md) for repeatable steps. Use a disposable database ending in _test.
+
+## Phase 4 · 21 December 2026
+
+Local Linux checks used Python 3.12, Node 24, PostgreSQL 16, headless Chromium and the pinned MiniLM CPU model. The builder encoded 3,475 vectors across 1,059 sections. With enhanced search enabled, 18 API and retrieval tests passed on plain PostgreSQL. All eight retrieval tests passed again with pgvector. Type checking, the production build, a database restart test and 14 browser checks passed, including a saved semantic result and its PDF excerpt after refresh.
+
+The small paraphrase suite informed ranking adjustments. These are regression checks, not an independent accuracy evaluation. Later amendments and Windows model installation need separate verification.
