@@ -49,3 +49,17 @@
 .filter-row select,.filter-row input,.form input[type=date]{min-width:0;max-width:100%}
 .two-col>.record:only-child{grid-column:1/-1}
 .record textarea,.record input,.record .form{max-width:100%}
+
+/* Account access */
+.gate .access-card {width:min(510px,100%);grid-template-columns:minmax(0,1fr);gap:16px}
+.access-card .form {margin:0}
+.access-card .form .btn {width:100%}
+.access-card input,.access-card select {font-size:15px}
+.portal-switch {display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px}
+.portal-switch button {display:grid;justify-items:center;gap:6px;padding:13px 0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;font-size:clamp(11px,3vw,13px);font-weight:650}
+.portal-switch button:hover {border-color:var(--teal)}
+.portal-switch button[aria-pressed=true] {background:#142b40;color:white;border-color:#142b40}
+.portal-switch button[aria-pressed=true] svg {color:#e5c28a}
+.access-links {display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.access-note {background:var(--teal-light);padding:12px;border-radius:8px;color:var(--teal);font-size:13px}
+@media(max-width:380px){.gate .access-card{padding:18px 14px}}

@@ -29,6 +29,14 @@ export type Portal = {
   own?: Listing & { profile: Profile | null };
   requests: Inquiry[];
   directory: (Listing & { id: string; profile: Profile })[];
+  applications?: {
+    id: string;
+    name: string;
+    email: string;
+    enrollment: string;
+    profile: Profile;
+    revision: number;
+  }[];
   accounts: {
     id: string;
     role: Role;
@@ -76,6 +84,10 @@ export function notifications(role: Role, portal: Portal) {
     ).length;
     const open = portal.sources.filter((r) => !r.active).length;
     return [
+      portal.applications?.length
+        ? portal.applications.length +
+          " account application(s) awaiting review."
+        : "",
       pending && pending + " listing(s) awaiting review.",
       open && open + " source(s) awaiting review.",
     ]

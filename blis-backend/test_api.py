@@ -2,11 +2,19 @@
 import os
 import unittest
 import uuid
+from unittest.mock import patch
 from urllib.parse import urlparse
 
 from fastapi.testclient import TestClient
 
 from main import Register, app, connect, cookie, create_user, digest
+
+
+def issue(client, email, purpose):
+    with patch("mail_codes.deliver") as send:
+        result = client.post("/api/code", json={"email": email, "purpose": purpose})
+        assert result.status_code == 200, result.text
+        return send.call_args.args[2]
 
 
 class Accounts(unittest.TestCase):
@@ -21,7 +29,8 @@ class Accounts(unittest.TestCase):
 
     def signin(self, role="citizen"):
         if role == "citizen":
-            self.assertEqual(self.client.post("/api/register", json=self.data).status_code, 201)
+            self.assertEqual(self.client.post("/api/register", json={**self.data,
+                "code": issue(self.client, self.data["email"], "citizen")}).status_code, 201)
         else:
             create_user(Register(**self.data), role)
         credentials = {k: self.data[k] for k in ("email", "password")}
@@ -35,7 +44,7 @@ class Accounts(unittest.TestCase):
         user = self.signin()
         self.assertNotIn("password_hash", user)
         self.assertEqual(self.client.post("/api/register", json={**self.data,
-            "email": self.data["email"].upper()}).status_code, 409)
+            "code": issue(self.client, self.data["email"], "citizen"), "email": self.data["email"].upper()}).status_code, 409)
         with connect() as db:
             row = db.execute("SELECT password_hash,digest FROM users JOIN sessions ON owner_id=id WHERE id=%s",
                              (user["id"],)).fetchone()
@@ -45,7 +54,7 @@ class Accounts(unittest.TestCase):
     def test_registration_validation(self):
         for fields in ({"role": "admin"}, {"name": " "}, {"email": "invalid"},
                        {"password": "short"}, {"password": " " * 14}):
-            response = self.client.post("/api/register", json={**self.data, **fields})
+            response = self.client.post("/api/register", json={**self.data, "code":"00000000", **fields})
             self.assertEqual(response.status_code, 422)
             self.assertNotIn(self.data["password"], response.text)
 

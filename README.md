@@ -1,12 +1,12 @@
 # BLIS • Bharat Legal Intelligence System
 
-**Phase 7 | Local academic build**
+**Phase 8 | Local academic build**
 
 Next.js 16 · React 19 · TypeScript · FastAPI · PostgreSQL
 
 BLIS helps students explore Indian statutes, inspect supporting text, prepare fictional matters and follow an inquiry across three role-based portals. Use fictional data only. This is an educational project. Verify legal information with current official sources and qualified professionals.
 
-[Quick start](#quick-start) · [Database and staff setup](SETUP.md) · [Three-portal walkthrough](docs/PHASE7.md) · [Test results](docs/VALIDATION.md) · [GitHub checks](https://github.com/Vedant1701/BLIS/actions)
+[Quick start](#quick-start) · [Accounts and email](docs/PHASE8.md) · [Database and staff setup](SETUP.md) · [Three-portal walkthrough](docs/PHASE7.md) · [Test results](docs/VALIDATION.md) · [GitHub checks](https://github.com/Vedant1701/BLIS/actions)
 
 ## What each portal does
 
@@ -19,6 +19,8 @@ BLIS helps students explore Indian statutes, inspect supporting text, prepare fi
 Search covers **1,059 sections** of BNS, BNSS and BSA in the indexed editions dated 6 October 2025. Exact and keyword lookup work without a model or API key. The [document tools](docs/PHASE6.md) read selectable PDF, DOCX and TXT content locally in the browser.
 
 ## Quick Start
+
+**Phase 8 upgrade** · Existing accounts keep their roles. New registration and password recovery require a code. The example below uses the backend terminal for fictional addresses only. For real delivery use the [SMTP instructions](docs/PHASE8.md#smtp-delivery) instead of console mode.
 
 **Upgrading an earlier copy?** Back up PostgreSQL, stop both servers, and use a fresh source folder. Reuse the existing database on port 5432. Install the dependencies below. Startup adds the new tables and columns. Existing profiles stay private. The optional model files are installed separately.
 
@@ -63,7 +65,9 @@ Run the next block in the same terminal. Keep `DATABASE_URL` private.
 ```powershell
 $pw = [Uri]::EscapeDataString([System.Net.NetworkCredential]::new("", $secret).Password)
 $env:DATABASE_URL = "postgresql://blis:${pw}@127.0.0.1:5432/blis"
-.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+# Local demo only. Codes print in this terminal for @example.test accounts.
+$env:BLIS_MAIL_MODE = "console"
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --timeout-keep-alive 30
 ```
 
 Open the [API health check](http://127.0.0.1:8000/api/health). A response of `{"ok":true}` confirms that the API can reach PostgreSQL. Leave Terminal 1 running.
@@ -77,7 +81,7 @@ cd blis-frontend
 npm.cmd run dev
 ```
 
-Open **[BLIS at localhost:3000](http://localhost:3000)**. Sign in or create a citizen account with a password of at least 12 characters. Save a fictional case under **My cases**, refresh, then sign out and back in. The case should still appear.
+Open **[BLIS at localhost:3000](http://localhost:3000)**. Select your portal and sign in. For a new demo citizen, use citizen@example.test, select **Send code**, read the eight digits in Terminal 1 and enter a password of at least 12 characters. Save a fictional case under **My cases**, refresh, then sign out and back in. The case should still appear.
 
 **To stop BLIS**, press **Ctrl+C** in each terminal. Leave PostgreSQL running.
 
@@ -95,7 +99,7 @@ Open **AI legal assistant** as a citizen and try the following searches. Refresh
 
 ### Try the three portals
 
-Public registration creates citizens. [Provision a test advocate and administrator](SETUP.md#4-optional-staff-accounts) once. Sign out before switching roles or use separate browser profiles.
+Choose **Citizen**, **Advocate** or **Administrator** before signing in. [Provision an administrator](SETUP.md#4-optional-staff-accounts) once. New advocates select **Apply for advocate access**. The administrator must open **Advocate verification** and **Approve access** before they can sign in. [Account and recovery guide](docs/PHASE8.md). Sign out before switching roles or use separate browser profiles.
 
 1. As the advocate, save a professional profile and select **Request review**.
 2. As the administrator, open **Advocate verification**, inspect the entry and choose **Approve**.
@@ -116,7 +120,7 @@ A fresh directory is empty until a listing is approved. The bell retrieves curre
 
 The browser calls same-origin API routes. Next.js forwards requests to FastAPI. The API checks the session, role, ownership and record version before protected changes. PostgreSQL stores saved records and prevents two accepted appointments for either participant in the same slot.
 
-**Local verification on 21 December 2026** covered 36 API and research tests, 23 Chromium workflows and one database restart test. All passed with the optional models available. Ten retrieval tests also passed with pgvector. The [validation record](docs/VALIDATION.md) separates repeated runs, the upgrade check and untested environments. [Run the tests](SETUP.md#5-run-the-automated-tests) only on a disposable local database ending in `_test`.
+The Phase 8 suite includes 44 API and research checks, 26 browser scenarios and a separate database restart check. Hosted checks skip optional model tests. See the [validation record](docs/VALIDATION.md) for scope and limitations. [Run the tests](SETUP.md#5-run-the-automated-tests) only on a disposable local database ending in `_test`.
 
 ## Phase guides
 
@@ -128,12 +132,13 @@ The browser calls same-origin API routes. Next.js forwards requests to FastAPI. 
 | [5](docs/PHASE5.md) | Optional Qwen selection of excerpts within a cited section |
 | [6](docs/PHASE6.md) | Draft editing and export, document extraction, local judgment search and 530 IPC–BNS numeric pairs |
 | [7](docs/PHASE7.md) | Case tracking, directory review, inquiries, appointments, account controls and audit history |
+| [8](docs/PHASE8.md) | Portal selection, citizen verification, advocate applications, access decisions, account settings and password recovery |
 
 ## Limits and next work
 
 - Case status and hearing dates are manual. There is no court synchronization, live precedent feed, OCR or automated professional verification. Only English is implemented.
 - Source editions can become outdated. Model-selected excerpts and numeric correspondences need human review.
-- Keep passwords, database URLs, model caches, uploaded documents and personal records out of Git. Before public use, address TLS, email verification and recovery, access limits, managed backups, privacy, load testing and independent security and legal review.
+- Keep passwords, database URLs, model caches, uploaded documents and personal records out of Git. Before public use, address TLS, live email delivery checks, access limits, managed backups, privacy, load testing and independent security and legal review.
 - Phase 7 was exercised on Linux with PostgreSQL 16. The earlier Windows checks are recorded separately. Public deployment remains pending.
 
 ## Earlier interface previews

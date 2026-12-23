@@ -1,12 +1,14 @@
 """BLIS account and private workspace API. Run behind the Next.js rewrite."""
 import hashlib
 import os
+import re
 import secrets
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
+import mail_codes
 import portals
 from portals import Input, Name, Title
 import research
@@ -74,14 +76,17 @@ async def unavailable(request, exc):
     return JSONResponse({"detail": "Database unavailable. Please retry."}, 503)
 
 
-class Login(Input):
+class Address(Input):
     email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    password: str = Field(min_length=12, max_length=128)
 
     @field_validator("email", mode="before")
     @classmethod
     def normalize(cls, value):
         return value.strip().lower() if isinstance(value, str) else value
+
+
+class Login(Address):
+    password: str = Field(min_length=12, max_length=128)
 
     @field_validator("password")
     @classmethod
@@ -93,6 +98,46 @@ class Login(Input):
 
 class Register(Login):
     name: Name
+
+
+class SignIn(Login):
+    portal: Role | None = None
+
+
+Code = Annotated[str, Field(pattern=r"^[0-9]{8}$")]
+
+
+class Challenge(Address):
+    purpose: Literal["citizen", "advocate", "reset", "verify"]
+
+    @field_validator("email")
+    @classmethod
+    def single_address(cls, value):
+        if not re.fullmatch(r"[a-z0-9_.+%-]+@[a-z0-9.-]+[.][a-z0-9-]+", value):
+            raise ValueError("Use one email address")
+        return value
+
+
+class Signup(Register):
+    code: Code
+
+
+class Application(Signup):
+    enrollment: Name
+    city: Name
+    practice: Literal["Civil law", "Consumer law", "Family law"]
+
+
+class Reset(Login):
+    code: Code
+
+
+class Identity(Input):
+    name: Name
+
+
+class Confirmation(Input):
+    code: Code
 
 
 class Profile(portals.Version):
@@ -125,6 +170,7 @@ def digest(token):
 
 def create_user(data: Register, role: Role = "citizen"):
     with connect() as db:
+        db.execute("DELETE FROM email_challenges WHERE email=%s", (data.email,))
         user = db.execute(
             """INSERT INTO users(id,name,email,password_hash,role) VALUES (%s,%s,%s,%s,%s)
                ON CONFLICT(email) DO NOTHING RETURNING id""",
@@ -143,12 +189,61 @@ def health():
 
 
 @app.post("/api/register", status_code=201)
-def register(data: Register):
-    return create_user(data)
+def register(data: Signup):
+    return enroll(data, "citizen")
+
+
+@app.post("/api/apply", status_code=201)
+def apply(data: Application):
+    return enroll(data, "advocate")
+
+
+@app.post("/api/code")
+def send_code(data: Challenge):
+    with connect() as db:
+        return mail_codes.issue(db, data.email, data.purpose)
+
+
+def enroll(data, role):
+    with connect() as db:
+        mail_codes.consume(db, data.email, role, data.code)
+        advocate = role == "advocate"
+        profile = Jsonb(dict(name=data.name, city=data.city, practice=data.practice,
+                             summary="")) if advocate else None
+        saved = db.execute(
+            """INSERT INTO users(id,name,email,password_hash,role,email_verified,admission,enrollment,profile)
+               VALUES (%s,%s,%s,%s,%s,true,%s,%s,%s)
+               ON CONFLICT(email) DO UPDATE SET name=excluded.name,password_hash=excluded.password_hash,
+               admission='Pending', enrollment=excluded.enrollment,profile=excluded.profile,
+               revision=users.revision+1
+               WHERE users.admission='Rejected' AND users.enabled AND excluded.role='advocate'
+               RETURNING id""",
+            (uuid.uuid4(), data.name, data.email, hasher.hash(data.password), role,
+             "Pending" if advocate else "Approved", data.enrollment if advocate else None, profile)
+        ).fetchone()
+        if not saved:
+            db.commit()
+            raise HTTPException(409, "Email already registered. Sign in instead.")
+        db.execute("DELETE FROM email_challenges WHERE email=%s AND purpose='reset'", (data.email,))
+    return {"created": True, "pending": advocate}
+
+
+@app.post("/api/reset")
+def reset(data: Reset):
+    with connect() as db:
+        mail_codes.consume(db, data.email, "reset", data.code)
+        db.execute("DELETE FROM login_attempts WHERE email=%s", (data.email,))
+        changed = db.execute(
+            """UPDATE users SET password_hash=%s,email_verified=true
+               WHERE email=%s AND enabled RETURNING id""",
+            (hasher.hash(data.password), data.email)).fetchone()
+        if changed:
+            db.execute("DELETE FROM sessions WHERE owner_id=%s", (changed["id"],))
+    return {"processed": True}
 
 
 @app.post("/api/login")
-def login(data: Login, request: Request, response: Response):
+def login(data: SignIn, request: Request, response: Response):
     with connect() as db:
         db.execute("DELETE FROM login_attempts WHERE until <= now()")
         count = db.execute(
@@ -158,13 +253,19 @@ def login(data: Login, request: Request, response: Response):
         ).fetchone()["attempts"]
         if count > 8:
             raise HTTPException(429, "Too many attempts. Try again in ten minutes.")
-        user = db.execute("SELECT id,password_hash,role FROM users WHERE email=%s AND enabled FOR UPDATE",
+        user = db.execute("SELECT id,password_hash,role,admission FROM users WHERE email=%s AND enabled FOR UPDATE",
                           (data.email,)).fetchone()
         try:
             valid = hasher.verify(user["password_hash"] if user else dummy_hash, data.password)
         except VerifyMismatchError:
             valid = False
         if valid and user:
+            if data.portal and data.portal != user["role"]:
+                raise HTTPException(403, "Select the portal for your account.")
+            if user["admission"] == "Pending":
+                raise HTTPException(403, "Application pending administrator approval.")
+            if user["admission"] == "Rejected":
+                raise HTTPException(403, "Application declined. Submit a new application to reapply.")
             token = secrets.token_urlsafe(32)
             db.execute("DELETE FROM login_attempts WHERE email=%s", (data.email,))
             db.execute("DELETE FROM sessions WHERE expires_at<=now() OR digest=%s",
@@ -190,8 +291,8 @@ def logout(request: Request, response: Response):
 def session(request: Request):
     with connect() as db:
         user = db.execute(
-            """SELECT id,name,email,role,dark,language,profile FROM users
-               JOIN sessions ON owner_id=id WHERE digest=%s AND expires_at>now() AND enabled""",
+            """SELECT id,name,email,role,dark,language,profile,email_verified FROM users
+               JOIN sessions ON owner_id=id WHERE digest=%s AND expires_at>now() AND enabled AND admission='Approved'""",
             (digest(request.cookies.get(cookie, "")),),
         ).fetchone()
         yield db, user
@@ -311,6 +412,21 @@ def supporting_text(data: FollowUp, auth=Depends(personal)):
     if not match or match["page"] != page:
         return {"result": None}
     return {"result": match}
+
+
+@app.put("/api/workspace/{role}/identity")
+def identity(data: Identity, auth=Depends(workspace)):
+    db, user = auth
+    db.execute("UPDATE users SET name=%s WHERE id=%s", (data.name, user["id"]))
+    return data
+
+
+@app.post("/api/workspace/{role}/verify")
+def verify_email(data: Confirmation, auth=Depends(workspace)):
+    db, user = auth
+    mail_codes.consume(db, user["email"], "verify", data.code)
+    db.execute("UPDATE users SET email_verified=true WHERE id=%s", (user["id"],))
+    return {"email_verified": True}
 
 
 @app.put("/api/workspace/{role}/preferences")

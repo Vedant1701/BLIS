@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { CodeInput, requestCode } from "../workspace/access";
 import {
   Badge,
   Button,
@@ -217,6 +218,11 @@ export function CasesScreen({
   );
 }
 export function SettingsScreen({
+  name,
+  email,
+  verified,
+  rename,
+  confirmCode,
   role,
   language,
   theme,
@@ -230,7 +236,26 @@ export function SettingsScreen({
   onLanguage: (x: string) => void;
   onTheme: (x: boolean) => void;
   onReset: () => void;
+  name: string;
+  email: string;
+  verified: boolean;
+  rename: (name: string) => Promise<boolean>;
+  confirmCode: (code: string) => Promise<boolean>;
 }) {
+  const [delivery, setDelivery] = React.useState("");
+  const [error, setError] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  async function send() {
+    setBusy(true);
+    setError("");
+    try {
+      setDelivery(await requestCode(email, "verify"));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <>
       <Heading
@@ -238,6 +263,54 @@ export function SettingsScreen({
         title="Settings"
         description="Manage your workspace preferences."
       />
+      <Panel>
+        <h3>Account profile</h3>
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void rename(String(new FormData(e.currentTarget).get("name")));
+          }}
+        >
+          <label>
+            Account name
+            <input
+              key={name}
+              defaultValue={name}
+              name="name"
+              maxLength={80}
+              required
+            />
+          </label>
+          <button className="btn secondary">Save name</button>
+        </form>
+        <p className="record-text">
+          {email} · {verified ? "Email verified" : "Email unverified"}
+        </p>
+        {!verified && (
+          <>
+            <button className="btn secondary" onClick={send} disabled={busy}>
+              {delivery ? "Resend code" : "Send verification code"}
+            </button>
+            {error && <p role="alert">{error}</p>}
+            {delivery && (
+              <form
+                className="form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void confirmCode(
+                    String(new FormData(e.currentTarget).get("code")),
+                  );
+                }}
+              >
+                <p role="status">{delivery}</p>
+                <CodeInput />
+                <button className="btn primary">Verify email</button>
+              </form>
+            )}
+          </>
+        )}
+      </Panel>
       <Panel>
         <h3>Workspace preferences</h3>
         <div className="setting-row">

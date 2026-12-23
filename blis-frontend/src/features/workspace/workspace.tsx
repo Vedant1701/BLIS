@@ -91,6 +91,7 @@ type State = {
   portal: Portal;
   authOpen: boolean;
   name: string;
+  email_verified: boolean;
 };
 export class Workspace extends React.Component<
   {
@@ -115,6 +116,7 @@ export class Workspace extends React.Component<
     searchOpen: false,
     authOpen: false,
     name: this.props.initial.user.name,
+    email_verified: this.props.initial.user.email_verified,
     portal: this.props.initial.portal,
   };
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -434,10 +436,11 @@ export class Workspace extends React.Component<
                   ["users", "Accounts", String(portal.accounts.length)],
                   [
                     "shield",
-                    "Listing requests",
+                    "Reviews pending",
                     String(
-                      portal.directory.filter((r) => r.listing === "Pending")
-                        .length,
+                      (portal.applications?.length ?? 0) +
+                        portal.directory.filter((r) => r.listing === "Pending")
+                          .length,
                     ),
                   ],
                   [
@@ -607,6 +610,27 @@ export class Workspace extends React.Component<
       case "settings":
         return (
           <SettingsScreen
+            name={this.state.name}
+            email={this.props.initial.user.email}
+            verified={this.state.email_verified}
+            rename={(name) =>
+              this.save<{ name: string }>(
+                "identity",
+                "PUT",
+                { name },
+                (x) => this.setState(x),
+                "Name updated",
+              )
+            }
+            confirmCode={(code) =>
+              this.save<{ email_verified: boolean }>(
+                "verify",
+                "POST",
+                { code },
+                (x) => this.setState(x),
+                "Email verified",
+              )
+            }
             role={role}
             language={this.state.language}
             theme={this.state.dark}
