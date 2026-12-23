@@ -11,7 +11,7 @@ cd blis-backend
 .\.venv\Scripts\python.exe evidence.py
 ```
 
-Allow about 520 MB for the optional download. The installer checks both files against their pinned digests. Leave `.blis-search` out of Git. Restart the [backend and frontend](README.md#3-start-the-backend) in fresh terminals and reload the website.
+Allow about 520 MB for the optional download. The installer checks both files against their pinned digests. Leave `.blis-search` out of Git. Restart the [backend and frontend](../README.md#3-start-the-backend) in fresh terminals and reload the website.
 
 1. Search for `BNS 303` in **AI legal assistant**.
 2. Open **Source information**. In **Ask about BNS §303**, enter “What is theft?” and click **Find supporting text**.
@@ -27,4 +27,4 @@ Set `$env:BLIS_EVIDENCE = "0"` before starting the API to disable the model. Bas
 - A single request uses the model at a time. Follow-ups run on the local backend and are not written to chat history. The original citizen search still follows the normal saving rules.
 - The check establishes wording and source membership only. The passage may be incomplete, irrelevant, outdated or subject to exceptions. Check the complete Act. Use fictional questions and obtain independent professional review.
 
-To include the model in the browser tests, set `$env:BLIS_TEST_EVIDENCE = "1"` and `$env:BLIS_TEST_SEMANTIC = "1"` before starting the [test suite](SETUP.md#5-run-the-automated-tests).
+To include the model in the browser tests, set `$env:BLIS_TEST_EVIDENCE = "1"` and `$env:BLIS_TEST_SEMANTIC = "1"` before starting the [test suite](../SETUP.md#5-run-the-automated-tests).

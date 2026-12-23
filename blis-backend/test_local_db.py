@@ -85,6 +85,14 @@ class LocalDatabase(unittest.TestCase):
                 self.assertEqual(len(before["activity"]), 2)
                 self.assertEqual(before["questions"], ["BNSS 173"])
                 self.assertEqual(before["messages"][0]["sources"][0]["page"], 69)
+                case = next(r for r in before["activity"] if r["kind"] == "Case")
+                result = client.put(endpoint+"/cases/"+str(case["id"]), json={
+                    "title": "Changed case", "body": "Private note", "status": "On hold",
+                    "hearing": "2028-02-29", "revision": case["revision"],
+                })
+                self.assertEqual(result.status_code, 200)
+                before = client.get(endpoint).json()
+                self.assertIn(result.json(), before["activity"])
                 stop_api(proc)
                 launch("stop")
                 proc = api()

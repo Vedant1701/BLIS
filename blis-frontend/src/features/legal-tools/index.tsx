@@ -11,18 +11,23 @@ import {
   downloadText,
 } from "@/shared/ui";
 import { readFile, exportWord, type Report } from "./documents";
-const templates = [
-  "Consumer complaint outline",
-  "RTI application outline",
-  "Legal notice outline",
-  "Case brief outline",
-];
 export class DraftingScreen extends React.Component<
-  { onSaved: (title: string, body: string) => void },
+  { templates: string[]; onSaved: (title: string, body: string) => void },
   { template: string; draft: string; title: string }
 > {
-  state = { template: templates[0], draft: "", title: "" };
+  state = { template: this.props.templates[0] || "", draft: "", title: "" };
   render() {
+    const { templates } = this.props;
+    if (!templates.length)
+      return (
+        <Empty
+          title="No templates available"
+          description="An administrator can enable templates. Your saved drafts remain in the case workspace."
+        />
+      );
+    const template = templates.includes(this.state.template)
+      ? this.state.template
+      : templates[0];
     return (
       <>
         <Heading
@@ -41,14 +46,14 @@ export class DraftingScreen extends React.Component<
                 const data = new FormData(e.currentTarget);
                 const title = String(data.get("title"));
                 const facts = String(data.get("facts"));
-                const draft = `PRELIMINARY SAMPLE — NOT FOR FILING\n\n${this.state.template.toUpperCase()}\n\nSubject: ${title}\n\nBackground (user-supplied):\n${facts}\n\nRequested outcome:\n${data.get("outcome")}\n\nItems for professional review:\n- Applicable law and jurisdiction\n- Required parties, dates and supporting documents\n- Filing requirements and deadlines\n\nNo statutory citations have been verified.`;
+                const draft = `PRELIMINARY SAMPLE — NOT FOR FILING\n\n${template.toUpperCase()}\n\nSubject: ${title}\n\nBackground (user-supplied):\n${facts}\n\nRequested outcome:\n${data.get("outcome")}\n\nItems for professional review:\n- Applicable law and jurisdiction\n- Required parties, dates and supporting documents\n- Filing requirements and deadlines\n\nNo statutory citations have been verified.`;
                 this.setState({ draft, title });
               }}
             >
               <label>
                 Template
                 <select
-                  value={this.state.template}
+                  value={template}
                   onChange={(e) =>
                     this.setState({ template: e.target.value, draft: "" })
                   }

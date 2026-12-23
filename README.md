@@ -1,28 +1,28 @@
-# BLIS - Bharat Legal Intelligence System
+# BLIS • Bharat Legal Intelligence System
 
-**Phase 6 · Statute search, source checks and document tools**
+**Phase 7 | Local academic build**
 
-![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js)
-![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
-![Status](https://img.shields.io/badge/Status-In_Development-orange)
+Next.js 16 · React 19 · TypeScript · FastAPI · PostgreSQL
 
-## Project Overview
+BLIS helps students explore Indian statutes, inspect supporting text, prepare fictional matters and follow an inquiry across three role-based portals. Use fictional data only. This is an educational project. Verify legal information with current official sources and qualified professionals.
 
-BLIS is an academic project for exploring Indian legal information. Citizens can register, sign in and save case titles, draft text, questions and preferences. Advocates and administrators have separate workspaces. Next.js serves the interface, FastAPI checks permissions, and PostgreSQL stores account data.
+[Quick start](#quick-start) · [Database and staff setup](SETUP.md) · [Three-portal walkthrough](docs/PHASE7.md) · [Test results](docs/VALIDATION.md) · [GitHub checks](https://github.com/Vedant1701/BLIS/actions)
 
-**Try `BNS 303` in the citizen assistant or advocate research workspace.** BLIS links to the page where the section starts in the India Code PDF. Search covers 1,059 sections of BNS, BNSS and BSA in editions dated 6 October 2025. Selected sections include short explanatory notes. Check the original text and later amendments. Use fictional data while testing.
+## What each portal does
 
-[Quick start](#quick-start) · [Setup and testing](SETUP.md) · [Section search](PHASE3.md) · [Semantic search](PHASE4.md) · [Local follow-ups](PHASE5.md) · [Document tools](PHASE6.md) · [Validation results](blis-frontend/VALIDATION.md) · [Roadmap](#development-roadmap)
+| Portal | Working features |
+|---|---|
+| Citizen | Register, search statutes, save citations, track cases, prepare drafts, search selected judgments and request consultations |
+| Advocate | Research without saving queries, manage private cases, submit a directory profile, reply to inquiries, manage appointments and keep private client notes |
+| Administrator | Review directory listings, disable and restore accounts, inspect current counts, control template visibility, flag source reviews and inspect recent audit events |
+
+Search covers **1,059 sections** of BNS, BNSS and BSA in the indexed editions dated 6 October 2025. Exact and keyword lookup work without a model or API key. The [document tools](docs/PHASE6.md) read selectable PDF, DOCX and TXT content locally in the browser.
 
 ## Quick Start
 
-**Upgrading from Phase 3?** Keep your databases. Run `npm.cmd ci` in `blis-frontend` to install the new document tools. See [Phase 4](PHASE4.md) and [Phase 5](PHASE5.md) for optional local models.
+**Upgrading an earlier copy?** Back up PostgreSQL, stop both servers, and use a fresh source folder. Reuse the existing database on port 5432. Install the dependencies below. Startup adds the new tables and columns. Existing profiles stay private. The optional model files are installed separately.
 
-**Windows PowerShell** · Python 3.13 · Node.js 24 · PostgreSQL 19
+**Windows PowerShell** · Python 3.13 · Node.js 24 · PostgreSQL 19 for the existing Windows setup
 
 **Already set up?** Check that PostgreSQL is running, then [start the backend](#3-start-the-backend) and [start the frontend](#4-start-the-frontend).
 
@@ -83,7 +83,7 @@ Open **[BLIS at localhost:3000](http://localhost:3000)**. Sign in or create a ci
 
 ### Check section search
 
-To search full passages with an English sentence model, [enable semantic search](PHASE4.md). For follow-up questions scoped to a cited section, [install the optional local language model](PHASE5.md). The standard setup supports the checks below.
+To search full passages with an English sentence model, [enable semantic search](docs/PHASE4.md). For follow-up questions scoped to a cited section, [install the optional local language model](docs/PHASE5.md). The standard setup supports the checks below.
 
 Open **AI legal assistant** as a citizen and try the following searches. Refresh the page to confirm that saved results and citations remain visible.
 
@@ -93,75 +93,50 @@ Open **AI legal assistant** as a citizen and try the following searches. Refresh
 | `Section 63` | A prompt to specify the Act |
 | `BSA 63` | Citation to PDF page 30 |
 
-## Portal features and previews
+### Try the three portals
 
-<details>
-<summary>Citizen, advocate and administrator features</summary>
+Public registration creates citizens. [Provision a test advocate and administrator](SETUP.md#4-optional-staff-accounts) once. Sign out before switching roles or use separate browser profiles.
 
-### Citizen Portal
+1. As the advocate, save a professional profile and select **Request review**.
+2. As the administrator, open **Advocate verification**, inspect the entry and choose **Approve**.
+3. As the citizen, open **Find an advocate**, refresh and send an inquiry. A future time requests a 30-minute slot in IST.
+4. As the advocate, refresh **Client inquiries**, enter a reply and accept. As the citizen, refresh **My requests** to see the reply.
 
-- Account registration and secure session-based authentication
-- Personal case workspace and saved case titles
-- Statute search with saved questions, results and citations
-- Preliminary legal document drafting interface
-- IPC-to-BNS reference interface
-- Word and phrase search across selected judgments
-- Judgment summarization interface
-- Advocate discovery and profile filtering
-- Know Your Rights library
-- Responsive light and dark themes
+A fresh directory is empty until a listing is approved. The bell retrieves current updates. Directory review does not verify professional credentials. See [the full walkthrough](docs/PHASE7.md) for privacy rules and cancellation.
 
-### Advocate Portal
+## Implementation and tests
 
-- Professional dashboard
-- Statute search with temporary results
-- Case management workspace
-- Client inquiry management
-- Legal document drafting
-- Judgment analysis
-- Private professional profile management
-
-### Administrator Portal
-
-- Administrator dashboard
-- User management interface
-- Advocate verification workflow
-- Legal source management
-- Document template management
-- Audit log interface
-- Platform settings
-
-</details>
-
-## Current Implementation
-
-The following features use the live API and database.
-
-- Public signup creates citizen accounts.
-- Advocate and administrator accounts are provisioned by authorized staff.
-- Sessions expire after eight hours and sign-out revokes the current session.
-- Citizens can save case titles, draft text, chat questions and preferences.
-- Advocate profiles are private to their owners.
-- Citizen workspaces are isolated from each other.
-
-The assistant uses a local, versioned PostgreSQL index. Search works without an API key or additional services. Read [how retrieval works](PHASE3.md) for coverage and limits.
-
-The [document tools](PHASE6.md) process selected files in the browser. Search covers the files you choose. Verification, notifications, inquiries and administrative records remain demonstrations.
-
-## Phase 3 verification
-
-On Linux, 16 API and retrieval tests, 13 browser tests and one restart test passed. The six retrieval tests also passed with pgvector enabled. An upgrade check preserved an existing Phase 2 account, case and question. See [test coverage](blis-frontend/VALIDATION.md).
-
-## Phase 2 verification
-
-| Check | Result |
+| Location | Purpose |
 |---|---|
-| PostgreSQL and FastAPI integration | 10 automated tests passed |
-| Browser workflows across 27 navigation entries | 11 Playwright tests passed |
-| Database and API restart | 1 persistence test passed |
-| Windows desktop | 5 manual checks passed for case creation, refresh, sign-out and return, admin route restrictions and account isolation |
+| [blis-frontend/src](blis-frontend/src) | Next.js routing, role workspaces, shared components and document processing |
+| [blis-backend](blis-backend) | Sessions, permissions, portal operations, database schema and local retrieval |
+| [blis-backend/corpus](blis-backend/corpus) | Versioned section index, source manifest and topic notes |
+| [Browser tests](blis-frontend/tests) and [CI](.github/workflows/ci.yml) | Chromium workflows against a production build and disposable PostgreSQL database |
+| [docs](docs) | Phase guides and validation history |
 
-## User Interface
+The browser calls same-origin API routes. Next.js forwards requests to FastAPI. The API checks the session, role, ownership and record version before protected changes. PostgreSQL stores saved records and prevents two accepted appointments for either participant in the same slot.
+
+**Local verification on 21 December 2026** covered 36 API and research tests, 23 Chromium workflows and one database restart test. All passed with the optional models available. Ten retrieval tests also passed with pgvector. The [validation record](docs/VALIDATION.md) separates repeated runs, the upgrade check and untested environments. [Run the tests](SETUP.md#5-run-the-automated-tests) only on a disposable local database ending in `_test`.
+
+## Phase guides
+
+| Phase | Scope |
+|---|---|
+| 1–2 | Three responsive workspaces, authentication, role permissions, account isolation and PostgreSQL storage |
+| [3](docs/PHASE3.md) | Statute lookup, source links and saved citizen citations |
+| [4](docs/PHASE4.md) | Optional MiniLM passage search with NumPy or pgvector |
+| [5](docs/PHASE5.md) | Optional Qwen selection of excerpts within a cited section |
+| [6](docs/PHASE6.md) | Draft editing and export, document extraction, local judgment search and 530 IPC–BNS numeric pairs |
+| [7](docs/PHASE7.md) | Case tracking, directory review, inquiries, appointments, account controls and audit history |
+
+## Limits and next work
+
+- Case status and hearing dates are manual. There is no court synchronization, live precedent feed, OCR or automated professional verification. Only English is implemented.
+- Source editions can become outdated. Model-selected excerpts and numeric correspondences need human review.
+- Keep passwords, database URLs, model caches, uploaded documents and personal records out of Git. Before public use, address TLS, email verification and recovery, access limits, managed backups, privacy, load testing and independent security and legal review.
+- Phase 7 was exercised on Linux with PostgreSQL 16. The earlier Windows checks are recorded separately. Public deployment remains pending.
+
+## Earlier interface previews
 
 <details>
 <summary>View desktop and mobile screenshots from the earlier prototype</summary>
@@ -180,156 +155,6 @@ On Linux, 16 API and retrieval tests, 13 browser tests and one restart test pass
 
 </details>
 
-## Technology Stack
-
-### Implemented
-
-| Technology | Purpose |
-|---|---|
-| Next.js | Application framework and routing |
-| React | Component-based user interface |
-| TypeScript | Type-safe development |
-| Tailwind CSS | Styling |
-| CSS | Design tokens and responsive layouts |
-| FastAPI | Backend REST API |
-| MiniLM and ONNX Runtime | Optional local embeddings with NumPy or pgvector |
-| PostgreSQL | Accounts, workspaces and indexed statute references |
-| Qwen2.5 0.5B | Optional local selection of supporting extracts |
-| Argon2id | Password hashing |
-| Database sessions | Authentication and authorization |
-| Playwright | Browser testing |
-| Git & GitHub | Version control |
-
-### Planned
-
-| Technology | Purpose |
-|---|---|
-| Redis | Caching and session support |
-| Legal-BERT / BGE | Legal text embeddings |
-| Language model | Evaluate free-form answers against expert-reviewed references |
-| BM25 | Lexical legal document retrieval |
-
-Exact section lookup and keyword retrieval work without the optional model. See the [semantic search guide](PHASE4.md) for source checks and limitations.
-
-## Planned system architecture
-
-```mermaid
-flowchart TD
-    A[Citizen / Advocate / Administrator] --> B[Next.js Frontend]
-    B --> C[FastAPI Backend]
-    C --> D[Authentication and Authorization]
-    C --> E[Legal Query Processor]
-    E --> F[Hybrid RAG Engine]
-    F --> G[Vector Database]
-    F --> H[Legal Knowledge Base]
-    F --> I[Large Language Model]
-    I --> J[Citation Verification]
-    J --> C
-    C --> K[Document Generation]
-    C --> L[Advocate Discovery]
-    C --> M[PostgreSQL Database]
-```
-
-The architecture separates the frontend, backend, AI reasoning services and data storage.
-
-## Repository Structure
-
-<details>
-<summary>View the project folders and files</summary>
-
-```text
-BLIS/
-├── blis-frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   ├── config/
-│   │   ├── features/
-│   │   │   ├── account/
-│   │   │   ├── advocates/
-│   │   │   ├── legal-chat/
-│   │   │   ├── legal-tools/
-│   │   │   └── workspace/
-│   │   └── shared/
-│   │       ├── styles/
-│   │       └── ui/
-│   ├── public/
-│   ├── docs/
-│   └── tests/
-├── blis-backend/
-│   ├── main.py
-│   ├── research.py
-│   ├── build_index.py
-│   ├── corpus/
-│   ├── test_research.py
-│   ├── provision.py
-│   ├── requirements.txt
-│   ├── schema.sql
-│   ├── local_db.py
-│   ├── test_local_db.py
-│   └── test_api.py
-├── PHASE3.md
-├── SETUP.md
-└── README.md
-```
-
-</details>
-
-## Development Status
-
-| Module | Status |
-|---|---|
-| Frontend design | Implemented |
-| Citizen portal | UI prototype ready |
-| Advocate portal | UI prototype ready |
-| Administrator portal | UI prototype ready |
-| Responsive interface | Implemented |
-| Dark mode | Implemented |
-| Legal assistant | Section and topic search with India Code citations |
-| Statutory cross-referencing | 530 IPC and BNS section pairs with NCRB link |
-| Document drafting | Editable sample outlines, saved text, TXT and DOCX export |
-| Advocate discovery | Demonstration implementation |
-| Authentication | Implemented |
-| Role-based authorization | Implemented |
-| PostgreSQL persistence | Implemented for accounts, saved workspaces and section search |
-| Retrieval-augmented follow-ups | Optional, extractive and scoped to one cited section |
-| Frontend-backend integration | Implemented for accounts, saved workspaces and section search |
-| Multilingual translation | Planned |
-| Production deployment | Planned |
-
-Validation details are documented in [blis-frontend/VALIDATION.md](blis-frontend/VALIDATION.md).
-
-## Development Roadmap
-
-- [x] Project requirements and research
-- [x] System architecture design
-- [x] Frontend UI design
-- [x] Citizen, advocate and administrator workspaces
-- [x] Responsive frontend implementation
-- [x] FastAPI backend for accounts and saved workspaces
-- [x] Authentication and role-based authorization
-- [x] Frontend and backend integration
-- [x] PostgreSQL database integration
-
-### Phase 3 and beyond
-
-- [x] Index section numbers, heading keywords and PDF pages for BNS, BNSS and BSA
-- [x] Link search results to dated India Code editions and store citizen citations
-- [x] Test PostgreSQL ranking with and without pgvector
-- [x] Index section passages and add local semantic retrieval with and without pgvector
-- [ ] Review later amendments and expand coverage beyond the indexed sections
-- [x] Combine lexical and semantic search with local model selection of source excerpts
-- [ ] Verify each generated claim against supporting text and obtain independent legal review
-- [ ] Security and performance testing
-- [ ] Production deployment
-
-## Security and Privacy
-
-- Passwords use Argon2id hashing.
-- Server-side database sessions enforce role-based access.
-- Citizen workspaces store only the authenticated user's data.
-- Secrets and confidential legal documents must not be committed to Git.
-- Public production use requires TLS, verified email and recovery, request limits, database migration and backup procedures, privacy review and independent security testing.
-
 ## Project Team
 
 **Bachelor of Engineering - Computer Engineering**
@@ -341,39 +166,18 @@ Validation details are documented in [blis-frontend/VALIDATION.md](blis-frontend
 | Atharv Jadhav |
 | Tanisha Sharma |
 
-**Project Guide:** Prof. Manisha Patil
+**Project guide** · Prof. Manisha Patil
 
-**Department:** Computer Engineering
+**Department** · Computer Engineering
 
-**Institute:** Trinity College of Engineering and Research, Pune
+**Institute** · Trinity College of Engineering and Research, Pune
 
-**University:** Savitribai Phule Pune University
+**University** · Savitribai Phule Pune University
 
-**Academic Year:** 2026-2027
+**Academic year** · 2026-2027
 
-## Indexed and proposed legal knowledge sources
+## Sources and contributions
 
-- [India Code](https://indiacode.gov.in/) · Three Acts indexed. The remaining sources are planned.
-- [Supreme Court of India](https://www.sci.gov.in/)
-- [eCourts Services](https://ecourts.gov.in/)
-- [National Judicial Data Grid](https://njdg.ecourts.gov.in/)
-- [Bar Council of India](https://www.barcouncilofindia.org/)
-- [Indian Kanoon](https://indiankanoon.org/)
+[India Code](https://indiacode.gov.in/) supplies the dated statute editions. The [mapping guide](docs/PHASE6.md) records the NCRB correspondence source and its limitations. The project has no live connection to court or professional registers.
 
-## Contributing
-
-Create a separate feature branch, implement and test your changes, and submit a pull request for review before merging into the main branch.
-
-## Legal Disclaimer
-
-BLIS is an academic research and development project intended to provide educational legal information and preliminary procedural assistance.
-
-It is not a substitute for professional legal advice, qualified legal representation or official court procedures. AI-generated outputs may contain inaccuracies and must be independently verified.
-
-## License
-
-Developed as an academic engineering project. A formal software license has not yet been selected.
-
----
-
-**BLIS - Making Legal Knowledge Accessible, Intelligent and Reliable.**
+Use a feature branch and a tested pull request for contributions. The team has not selected a formal software license.

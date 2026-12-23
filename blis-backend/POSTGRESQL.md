@@ -24,7 +24,7 @@ Go to http://localhost:3000 and create a test citizen account. Add a fictional c
 | PostgreSQL address | 127.0.0.1 on port 55432 |
 | Application database and login | blis |
 | Test database and login | blis_test |
-| Tables in each | users, sessions, activity, messages, login_attempts |
+| Tables in each | users, sessions, activity, messages, login_attempts, legal_sections, consultations, catalogue, audit_events |
 | Storage | %LOCALAPPDATA%\BLIS\postgres-local |
 | Troubleshooting log | %LOCALAPPDATA%\BLIS\postgres-local\postgres.log |
 
@@ -40,7 +40,7 @@ From blis-backend run only the command you need.
 |---|---|
 | .\BLIS-Database.cmd start | Start PostgreSQL and prepare the tables without starting the API |
 | .\BLIS-Database.cmd | Start the database and API together |
-| .\BLIS-Database.cmd status | Check both databases and the six required tables |
+| .\BLIS-Database.cmd status | Check both databases and the nine required tables |
 | .\BLIS-Database.cmd test | Run the API suite against blis_test |
 | .\BLIS-Database.cmd stop | Stop the private PostgreSQL instance after closing the API |
 

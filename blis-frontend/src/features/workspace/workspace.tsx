@@ -27,9 +27,10 @@ import {
   CasesScreen,
   ProfileScreen,
   SettingsScreen,
-  TableScreen,
 } from "@/features/account";
-import { api, ApiError, type Snapshot, type Profile } from "./api";
+import { AdminScreen } from "@/features/admin";
+import { notifications, type Portal, type Update } from "./portal";
+import { api, ApiError, type Snapshot } from "./api";
 const tools = [
   {
     id: "chat",
@@ -70,7 +71,7 @@ const tools = [
     id: "advocates",
     icon: "users",
     title: "Find an advocate",
-    desc: "Explore a sample directory by city and expertise.",
+    desc: "Search by city and practice or check your requests.",
     color: "teal",
   },
 ];
@@ -87,7 +88,7 @@ type State = {
   failed: boolean;
   search: string;
   searchOpen: boolean;
-  profile: Profile | null;
+  portal: Portal;
   authOpen: boolean;
   name: string;
 };
@@ -114,7 +115,7 @@ export class Workspace extends React.Component<
     searchOpen: false,
     authOpen: false,
     name: this.props.initial.user.name,
-    profile: this.props.initial.user.profile,
+    portal: this.props.initial.portal,
   };
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
   private modalElement: HTMLDialogElement | null = null;
@@ -197,7 +198,7 @@ export class Workspace extends React.Component<
         user.id,
       );
       commit(data);
-      this.notify(success);
+      if (success) this.notify(success);
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) this.props.expired();
@@ -214,6 +215,43 @@ export class Workspace extends React.Component<
       { title, body },
       (item) => this.setState((s) => ({ activity: [item, ...s.activity] })),
       "Saved to your account",
+    );
+  update: Update = (path, data, success) =>
+    this.save<Portal>(
+      path,
+      "POST",
+      data,
+      (portal) => this.setState({ portal }),
+      success,
+    );
+  refresh = (show = false) =>
+    this.save<Portal>(
+      "portal",
+      "GET",
+      undefined,
+      (portal) => {
+        this.setState({ portal });
+        if (show)
+          this.open(
+            "Notifications",
+            notifications(this.state.route.role, portal) ||
+              "No recent updates.",
+          );
+      },
+      show ? "" : "Records refreshed",
+    );
+  changeCase = (item: Activity, data?: object) =>
+    this.save<Activity>(
+      "cases/" + item.id + (data ? "" : "?revision=" + item.revision),
+      data ? "PUT" : "DELETE",
+      data,
+      (next) =>
+        this.setState((s) => ({
+          activity: data
+            ? s.activity.map((x) => (x.id === item.id ? next : x))
+            : s.activity.filter((x) => x.id !== item.id),
+        })),
+      data ? "Case updated" : "Case deleted",
     );
   preferences = (dark: boolean, language: string) =>
     this.save<{ dark: boolean; language: string }>(
@@ -254,6 +292,7 @@ export class Workspace extends React.Component<
   dashboard() {
     const { role } = this.state.route;
     const citizen = role === "citizen";
+    const { portal } = this.state;
     const primary =
       role === "advocate" ? "research" : role === "admin" ? "users" : "chat";
     const current = citizen
@@ -360,7 +399,7 @@ export class Workspace extends React.Component<
                   "Activity records",
                   String(this.state.activity.length),
                 ],
-                ["file", "Drafting tools", "4"],
+                ["clock", "Requests", String(portal.requests.length)],
               ]
             : role === "advocate"
               ? [
@@ -369,13 +408,45 @@ export class Workspace extends React.Component<
                     "Activity records",
                     String(this.state.activity.length),
                   ],
-                  ["chat", "Sample inquiries", "2"],
-                  ["book", "Research tools", "3"],
+                  [
+                    "chat",
+                    "Pending inquiries",
+                    String(
+                      portal.requests.filter((r) => r.status === "Pending")
+                        .length,
+                    ),
+                  ],
+                  [
+                    "users",
+                    "Clients",
+                    String(
+                      new Set(
+                        portal.requests
+                          .filter((r) =>
+                            ["Accepted", "Completed"].includes(r.status),
+                          )
+                          .map((r) => r.client),
+                      ).size,
+                    ),
+                  ],
                 ]
               : [
-                  ["users", "Sample accounts", "3"],
-                  ["shield", "Sample reviews", "2"],
-                  ["book", "Source types", "3"],
+                  ["users", "Accounts", String(portal.accounts.length)],
+                  [
+                    "shield",
+                    "Listing requests",
+                    String(
+                      portal.directory.filter((r) => r.listing === "Pending")
+                        .length,
+                    ),
+                  ],
+                  [
+                    "book",
+                    "Indexed sections",
+                    String(
+                      portal.sources.reduce((sum, r) => sum + r.sections, 0),
+                    ),
+                  ],
                 ]
           ).map(([icon, title, value]) => (
             <div key={title} className="stat">
@@ -386,7 +457,6 @@ export class Workspace extends React.Component<
                 <small>{title}</small>
                 <strong>{value}</strong>
               </div>
-              {role === "admin" && <span className="stat-note">Demo</span>}
             </div>
           ))}
         </div>
@@ -449,6 +519,13 @@ export class Workspace extends React.Component<
   }
   screen() {
     const { page, role } = this.state.route;
+    const props = {
+      portal: this.state.portal,
+      update: this.update,
+      refresh: () => {
+        void this.refresh();
+      },
+    };
     switch (page) {
       case "dashboard":
         return this.dashboard();
@@ -499,7 +576,12 @@ export class Workspace extends React.Component<
           />
         );
       case "drafting":
-        return <DraftingScreen onSaved={this.add} />;
+        return (
+          <DraftingScreen
+            templates={this.state.portal.templates.map((x) => x.name)}
+            onSaved={this.add}
+          />
+        );
       case "judgments":
       case "documents":
         return <UploadScreen key={page} kind={page} />;
@@ -511,13 +593,15 @@ export class Workspace extends React.Component<
       case "rights":
         return <RightsScreen onSelect={this.open} />;
       case "advocates":
-        return <AdvocatesScreen onProfile={this.open} />;
+      case "inquiries":
+        return <AdvocatesScreen {...props} advocate={role === "advocate"} />;
       case "cases":
         return (
           <CasesScreen
             items={this.state.activity}
             onSelect={this.open}
             onAdd={this.add}
+            change={this.changeCase}
           />
         );
       case "settings":
@@ -549,21 +633,23 @@ export class Workspace extends React.Component<
       case "profile":
         return (
           <ProfileScreen
-            profile={this.state.profile}
+            {...props}
             name={this.state.name}
             onSave={(data) =>
-              this.save<Profile>(
+              this.save<{ portal: Portal }>(
                 "profile",
                 "PUT",
                 data,
-                (profile) => this.setState({ profile }),
+                ({ portal }) => this.setState({ portal }),
                 "Profile saved",
               )
             }
           />
         );
       default:
-        return <TableScreen key={page} page={page} onSelect={this.open} />;
+        return (
+          <AdminScreen key={page} page={page} {...props} open={this.open} />
+        );
     }
   }
   render() {
@@ -719,15 +805,10 @@ export class Workspace extends React.Component<
               <button
                 className="icon-btn notification"
                 aria-label="Notifications"
-                onClick={() =>
-                  this.open(
-                    "Notifications",
-                    "No live notifications. You are viewing an academic demonstration.",
-                  )
-                }
+                onClick={() => void this.refresh(true)}
               >
                 <Icon name="bell" size={21} />
-                <i />
+                {notifications(role, this.state.portal) && <i />}
               </button>
               <span className="top-separator" />
               <button

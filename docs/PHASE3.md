@@ -1,6 +1,6 @@
 # Phase 3 · Find a section and check its source
 
-Run the API and website using [SETUP.md](SETUP.md). An existing Phase 2 installation can use the same database and dependencies. Restart both services after updating. PostgreSQL loads the packaged index on API startup. No model downloads or external API keys are required.
+Run the API and website using [SETUP.md](../SETUP.md). An existing Phase 2 installation can use the same database and dependencies. Restart both services after updating. PostgreSQL loads the packaged index on API startup. No model downloads or external API keys are required.
 
 ## Try it
 
@@ -29,7 +29,7 @@ All three editions are dated **6 October 2025**. Later amendments are not tracke
 | [Bharatiya Nagarik Suraksha Sanhita, 2023](https://indiacode.gov.in/server/api/core/bitstreams/73f93470-5f6a-4f0f-bc23-1309e32b9554/content) (BNSS) | 531 |
 | [Bharatiya Sakshya Adhiniyam, 2023](https://indiacode.gov.in/server/api/core/bitstreams/fa0f7526-d871-41f2-a644-2a42952211f5/content) (BSA) | 170 |
 
-The [index](blis-backend/corpus/index.json) stores section numbers, starting pages and heading keywords. The [notes](blis-backend/corpus/notes.json) add search aliases and brief explanations for 18 selected sections. BLIS links to the official PDFs for the full wording. Read the whole provision and check exceptions, commencement and later changes before relying on a result. The notes have not undergone independent legal review.
+The [index](../blis-backend/corpus/index.json) stores section numbers, starting pages and heading keywords. The [notes](../blis-backend/corpus/notes.json) add search aliases and brief explanations for 18 selected sections. BLIS links to the official PDFs for the full wording. Read the whole provision and check exceptions, commencement and later changes before relying on a result. The notes have not undergone independent legal review.
 
 ## Retrieval and storage
 
@@ -41,8 +41,8 @@ The [index](blis-backend/corpus/index.json) stores section numbers, starting pag
 
 ## Maintaining the index
 
-The [manifest](blis-backend/corpus/sources.json) records each source URL, edition, section count and SHA-256 digest. The API derives the revision from the three packaged data files. Rebuilding the index is optional.
+The [manifest](../blis-backend/corpus/sources.json) records each source URL, edition, section count and SHA-256 digest. The API derives the revision from the three packaged data files. Rebuilding the index is optional.
 
 From `blis-backend`, with Poppler's `pdftotext` available, run `python build_index.py`. The builder checks PDF digests and section numbering before writing the index. If a PDF changes, review the edition, page locations, aliases and notes before accepting the new source. Update the displayed dates, counts and tests at the same time. Preserve earlier citation records.
 
-Run the tests in [SETUP.md](SETUP.md) on a disposable database. Review page anchors against the source PDFs separately. Software tests cannot determine whether a section applies to a case.
+Run the tests in [SETUP.md](../SETUP.md) on a disposable database. Review page anchors against the source PDFs separately. Software tests cannot determine whether a section applies to a case.
