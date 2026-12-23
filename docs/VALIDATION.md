@@ -10,7 +10,7 @@ The [account guide](PHASE8.md) describes the demo and SMTP modes. The [GitHub wo
 | Browser | The suite contains 26 scenarios. The three new scenarios cover an application and its approval, recovery with a saved name change, and verification of a provisioned administrator. The disposable test server captures codes in a temporary inbox outside the repository. |
 | Migration and persistence | The Phase 7 upgrade simulation retained a fictional account, case, draft, question and private advocate profile after repeated startup. The separate temporary cluster restart test passed. |
 
-Local backend checks passed on Linux with PostgreSQL 16, including an eight-test onboarding rerun and ten repeated retrieval checks with pgvector. Automated tests do not send external mail. Live provider acceptance, mailbox delivery, independent enrolment checks and the Windows installation need separate verification.
+Local backend checks passed on Linux with PostgreSQL 16, including an eight-test onboarding rerun and ten repeated retrieval checks with pgvector. A separate loopback test delivered all four message types to an isolated SMTP sink using STARTTLS. Automated tests do not send external mail. Live provider acceptance, mailbox delivery, independent enrolment checks and the Windows installation need separate verification.
 
 ## Phase 7 · 21 December 2026
 

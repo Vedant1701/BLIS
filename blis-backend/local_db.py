@@ -18,7 +18,7 @@ HOST, PORT = "127.0.0.1", 55432
 ADMIN = "blis_local_owner"
 DATABASES = ("blis", "blis_test")
 TABLES = {"users", "sessions", "activity", "messages", "login_attempts", "legal_sections",
-          "consultations", "catalogue", "audit_events"}
+          "consultations", "catalogue", "audit_events", "email_challenges"}
 
 
 def binaries():

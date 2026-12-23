@@ -6,7 +6,7 @@ This optional launcher adds a separate development database to the existing [BLI
 
 1. Install Python 3.12 and [PostgreSQL 16 for Windows](https://www.postgresql.org/download/windows/) with the server and command-line tools. Keep the standard PostgreSQL service on its default port if you already use it.
 2. Open blis-backend in your local repository. If you already use PostgreSQL 19 on port 5432, follow [the existing service guide](../SETUP.md) instead.
-3. Double-click BLIS-Database.cmd as your regular Windows user. It prepares a Python virtual environment, installs missing dependencies, initializes PostgreSQL and starts the FastAPI service. The first run requires internet access for Python packages.
+3. For a fictional local demo, open PowerShell in the backend folder as your regular Windows user. Set `$env:BLIS_MAIL_MODE = "console"` and then run `.\BLIS-Database.cmd`. For real inbox tests use [SMTP settings](../docs/PHASE8.md#smtp-delivery) instead. It prepares a Python virtual environment, installs missing dependencies, initializes PostgreSQL and starts the FastAPI service. The first run requires internet access for Python packages.
 4. Leave the terminal open. Visit http://127.0.0.1:8000/api/health and look for {"ok":true}. The site needs the separate frontend. Open another terminal at the repository root and run the commands below with Node.js 24 installed.
 
 ```powershell
@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Go to http://localhost:3000 and create a test citizen account. Add a fictional case, refresh, and check the saved item. Use fictional information only.
+Go to http://localhost:3000 and create a test citizen account using citizen@example.test and the latest code in the backend window. Add a fictional case, refresh, and check the saved item. Use fictional information only.
 
 ## What the launcher creates
 
@@ -24,7 +24,7 @@ Go to http://localhost:3000 and create a test citizen account. Add a fictional c
 | PostgreSQL address | 127.0.0.1 on port 55432 |
 | Application database and login | blis |
 | Test database and login | blis_test |
-| Tables in each | users, sessions, activity, messages, login_attempts, legal_sections, consultations, catalogue, audit_events |
+| Tables in each | users, sessions, activity, messages, login_attempts, legal_sections, consultations, catalogue, audit_events, email_challenges |
 | Storage | %LOCALAPPDATA%\BLIS\postgres-local |
 | Troubleshooting log | %LOCALAPPDATA%\BLIS\postgres-local\postgres.log |
 
