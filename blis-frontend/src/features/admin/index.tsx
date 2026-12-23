@@ -11,7 +11,7 @@ const screens: Record<string, [string, string]> = {
   ],
   verification: [
     "Advocate verification",
-    "Review directory listings only. Professional credentials require independent verification.",
+    "Review access applications separately from public listings. Professional credentials require independent verification.",
   ],
   "legal-sources": [
     "Legal sources",
@@ -87,37 +87,70 @@ export function AdminScreen({
             ),
         }));
       case "verification":
-        return portal.directory.map((d) => ({
-          key: d.id,
-          title: d.profile.name,
-          info: d.profile.city + " · " + d.profile.practice,
-          status: d.listing,
-          detail: [
-            d.profile.practice,
-            d.profile.city,
-            d.profile.summary,
-            "Account ID " + d.id,
-          ].join("\n"),
-          controls: (
-            <>
-              {d.listing === "Pending" &&
-                action(
-                  "Approve",
+        return [
+          ...(portal.applications ?? []).map((a) => ({
+            key: a.id,
+            title: a.name,
+            info: "Account application · " + a.email + " · " + a.profile.city,
+            status: "Awaiting access",
+            detail: [
+              a.email,
+              "Enrolment · " + a.enrollment,
+              a.profile.practice,
+              a.profile.city,
+              "Check credentials independently before granting access.",
+            ].join("\n"),
+            controls: (
+              <>
+                {action(
+                  "Approve access",
+                  "applications/" + a.id,
+                  a.revision,
+                  true,
+                  "Grant advocate access? The listing will remain private.",
+                )}
+                {action(
+                  "Reject application",
+                  "applications/" + a.id,
+                  a.revision,
+                  false,
+                  "Decline this application?",
+                )}
+              </>
+            ),
+          })),
+          ...portal.directory.map((d) => ({
+            key: d.id,
+            title: d.profile.name,
+            info: d.profile.city + " · " + d.profile.practice,
+            status: d.listing,
+            detail: [
+              d.profile.practice,
+              d.profile.city,
+              d.profile.summary,
+              "Account ID " + d.id,
+            ].join("\n"),
+            controls: (
+              <>
+                {d.listing === "Pending" &&
+                  action(
+                    "Approve",
+                    "reviews/" + d.id,
+                    d.revision,
+                    true,
+                    "Publish this saved listing to signed-in citizens?",
+                  )}
+                {action(
+                  d.listing === "Pending" ? "Reject" : "Revoke",
                   "reviews/" + d.id,
                   d.revision,
-                  true,
-                  "Publish this saved listing to signed-in citizens?",
+                  false,
+                  "Remove this listing from review and the directory?",
                 )}
-              {action(
-                d.listing === "Pending" ? "Reject" : "Revoke",
-                "reviews/" + d.id,
-                d.revision,
-                false,
-                "Remove this listing from review and the directory?",
-              )}
-            </>
-          ),
-        }));
+              </>
+            ),
+          })),
+        ];
       case "audit-logs":
         return portal.events.map((e) => ({
           key: String(e.id),

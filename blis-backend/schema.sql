@@ -95,3 +95,20 @@ CREATE TABLE IF NOT EXISTS audit_events (
     target text NOT NULL,
     occurred timestamptz NOT NULL DEFAULT now()
 );
+
+-- Phase 8. Existing users and provisioned staff keep access. Directory review
+-- remains independent from approval of a new advocate account.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS admission text NOT NULL DEFAULT 'Approved'
+    CHECK (admission IN ('Pending','Approved','Rejected'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS enrollment text;
+CREATE TABLE IF NOT EXISTS email_challenges (
+    email text NOT NULL,
+    purpose text NOT NULL,
+    secret_hash text NOT NULL,
+    expires_at timestamptz NOT NULL,
+    tries integer NOT NULL DEFAULT 0,
+    issued integer NOT NULL DEFAULT 1,
+    window_end timestamptz NOT NULL DEFAULT now() + interval '15 minutes',
+    PRIMARY KEY (email, purpose)
+);

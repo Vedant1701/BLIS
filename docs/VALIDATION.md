@@ -1,5 +1,17 @@
 # BLIS validation record
 
+## Phase 8 · 23 December 2026
+
+The [account guide](PHASE8.md) describes the demo and SMTP modes. The [GitHub workflow](https://github.com/Vedant1701/BLIS/actions) runs the standard installation without optional models. Use the run for the relevant commit to check its final result.
+
+| Coverage | Checks |
+|---|---|
+| API and research | The 36 existing tests plus 8 [onboarding tests](../blis-backend/test_onboarding.py) cover registration, wrong portal, rejection and resubmission, stale review, approval, privacy, identity updates, expiration, replacement, attempt limits, session revocation, console restrictions and simulated SMTP success and failure. |
+| Browser | The suite contains 26 scenarios. The three new scenarios cover an application and its approval, recovery with a saved name change, and verification of a provisioned administrator. The disposable test server captures codes in a temporary inbox outside the repository. |
+| Migration and persistence | The Phase 7 upgrade simulation retained a fictional account, case, draft, question and private advocate profile after repeated startup. The separate temporary cluster restart test passed. |
+
+Local backend checks passed on Linux with PostgreSQL 16, including an eight-test onboarding rerun and ten repeated retrieval checks with pgvector. A separate loopback test delivered all four message types to an isolated SMTP sink using STARTTLS. Automated tests do not send external mail. Live provider acceptance, mailbox delivery, independent enrolment checks and the Windows installation need separate verification.
+
 ## Phase 7 · 21 December 2026
 
 **Local result** · 60 distinct automated tests passed with no skips on the final run. Ten retrieval tests were repeated after enabling pgvector. The upgrade simulation and build checks are separate.

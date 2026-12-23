@@ -18,7 +18,7 @@ HOST, PORT = "127.0.0.1", 55432
 ADMIN = "blis_local_owner"
 DATABASES = ("blis", "blis_test")
 TABLES = {"users", "sessions", "activity", "messages", "login_attempts", "legal_sections",
-          "consultations", "catalogue", "audit_events"}
+          "consultations", "catalogue", "audit_events", "email_challenges"}
 
 
 def binaries():
@@ -152,9 +152,9 @@ def main():
     if args.action == "api":
         import uvicorn
         print("Check http://127.0.0.1:8000/api/health - Ctrl+C stops the API.")
-        uvicorn.run("main:app", host=HOST, port=8000)
+        uvicorn.run("main:app", host=HOST, port=8000, timeout_keep_alive=30)
     elif args.action == "test":
-        subprocess.run([sys.executable, "-m", "unittest", "-v", "test_api", "test_research", "test_portals"], cwd=HERE, check=True)
+        subprocess.run([sys.executable, "-m", "unittest", "-v", "test_api", "test_research", "test_portals", "test_onboarding"], cwd=HERE, check=True)
     elif args.action == "staff":
         subprocess.run([sys.executable, "provision.py", *args.staff_args], cwd=HERE, check=True)
 

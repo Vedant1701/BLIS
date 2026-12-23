@@ -11,6 +11,7 @@ export type User = {
   id: string;
   name: string;
   email: string;
+  email_verified: boolean;
   role: Role;
   dark: boolean;
   language: string;

@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { readFileSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 import { navigation, type Role } from "../src/config/navigation";
 
 const password = process.env.E2E_SECRET!;
@@ -19,12 +22,29 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
+function readCode(email: string) {
+  const path = join(
+    tmpdir(),
+    "blis-mail-" + process.env.E2E_RUN,
+    createHash("sha256").update(email).digest("hex"),
+  );
+  const value = readFileSync(path, "utf8");
+  unlinkSync(path);
+  return value;
+}
+async function enterCode(page: Page, email: string) {
+  await button(page, "Send code").click();
+  const field = page.getByLabel("Confirmation code");
+  await expect(field).toBeVisible();
+  await field.fill(readCode(email));
+}
 async function register(page: Page) {
   const email = randomUUID() + "@example.test";
   await page.goto("/");
   await button(page, "Create a citizen account").click();
-  await page.getByLabel("Full name").fill("Test Citizen");
   await page.getByLabel("Email").fill(email);
+  await enterCode(page, email);
+  await page.getByLabel("Full name").fill("Test Citizen");
   await page.getByLabel("Password").fill(password);
   await button(page, "Register").click();
   await expect(
@@ -33,6 +53,10 @@ async function register(page: Page) {
   return email;
 }
 async function login(page: Page, email: string, role: Role = "citizen") {
+  await button(
+    page,
+    { citizen: "Citizen", admin: "Administrator", advocate: "Advocate" }[role],
+  ).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await button(page, "Sign in").click();
@@ -765,4 +789,78 @@ test("an interrupted profile save keeps edits for a successful retry", async ({
   await expect(
     page.locator(".badge").filter({ hasText: "Private" }),
   ).toBeVisible();
+});
+
+test("advocate application requires approval and keeps directory private", async ({
+  page,
+}) => {
+  const email = randomUUID() + "@example.test";
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/");
+  await button(page, "Advocate").click();
+  await button(page, "Apply for advocate access").click();
+  await page.getByLabel("Email").fill(email);
+  await enterCode(page, email);
+  await page.getByLabel("Full name").fill("Applicant Test");
+  await page.getByLabel("Bar Council enrolment number").fill("TEST/123");
+  await page.getByLabel("City").fill("Pune");
+  await page.getByLabel("Password").fill(password);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  await button(page, "Submit application").click();
+  await expect(page.getByText(/Application submitted/)).toBeVisible();
+  await page.getByLabel("Password").fill(password);
+  await button(page, "Sign in").click();
+  await expect(page.locator("form").getByRole("alert")).toContainText(
+    "pending",
+  );
+  await page.setViewportSize({ width: 1200, height: 820 });
+  await staff(page, "admin");
+  await page.goto("/admin/verification");
+  await page.getByLabel("Filter records").fill(email);
+  acceptDialog(page);
+  await button(page, "Approve access").click();
+  await expect(button(page, "Approve access")).toHaveCount(0);
+  await logout(page);
+  await login(page, email, "advocate");
+  await page.goto("/advocate/profile");
+  await expect(button(page, "Request review")).toBeVisible();
+});
+
+test("password recovery and saved profile name", async ({ page }) => {
+  const email = await register(page);
+  await button(page, "Forgot password?").click();
+  await enterCode(page, email);
+  await page.getByLabel("New password").fill(password + "new");
+  await button(page, "Reset password").click();
+  await expect(page.getByText(/its password has been reset/)).toBeVisible();
+  await page.getByLabel("Password").fill(password + "new");
+  await button(page, "Sign in").click();
+  await expect(page.locator(".welcome")).toBeVisible();
+  await page.goto("/citizen/settings");
+  await page.getByLabel("Account name").fill("Changed Name");
+  await button(page, "Save name").click();
+  await expect(page.getByText("Name updated")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Account name")).toHaveValue("Changed Name");
+  await expect(page.getByText(/Email verified/)).toBeVisible();
+});
+
+test("provisioned administrator verifies email in settings", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await button(page, "Administrator").click();
+  await expect(button(page, "Create a citizen account")).toHaveCount(0);
+  await staff(page, "admin");
+  await page.goto("/admin/settings");
+  await button(page, "Send verification code").click();
+  const field = page.getByLabel("Confirmation code");
+  await expect(field).toBeVisible();
+  await field.fill(readCode("admin-" + process.env.E2E_RUN + "@example.test"));
+  await button(page, "Verify email").click();
+  await expect(page.getByText(/· Email verified/)).toBeVisible();
 });

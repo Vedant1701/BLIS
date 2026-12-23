@@ -71,7 +71,9 @@ class LocalDatabase(unittest.TestCase):
                                     user="blis", password=key, connect_timeout=3)
                 proc = api()
                 credentials = {"email": "sample@example.test", "password": secrets.token_urlsafe(20)}
-                self.assertEqual(client.post("/register", json={**credentials, "name":"Demo"}).status_code, 201)
+                from main import Register, create_user
+                with patch.dict(os.environ, {"DATABASE_URL": f"postgresql://blis:{key}@127.0.0.1:55432/blis"}):
+                    create_user(Register(**credentials, name="Demo"))
                 self.assertEqual(client.post("/login", json=credentials).status_code, 200)
                 client.headers["X-Account"] = client.get("/me").json()["id"]
                 endpoint = "/workspace/citizen"

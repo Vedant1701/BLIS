@@ -87,8 +87,12 @@ def snapshot(db, user):
                           if role == "admin" or items[key]["active"]],
             "directory": [], "requests": [], "accounts": [], "sources": [], "events": []}
     if role == "admin":
+        data["applications"] = db.execute(
+            """SELECT id,name,email,enrollment,profile,revision FROM users
+               WHERE role='advocate' AND enabled AND admission='Pending' ORDER BY created_at"""
+        ).fetchall()
         data["accounts"] = db.execute(
-            "SELECT id,name,role,email,enabled,revision FROM users ORDER BY created_at DESC,id"
+            "SELECT id,name,role,email,enabled,revision FROM users WHERE admission='Approved' ORDER BY created_at DESC,id"
         ).fetchall()
         data["directory"] = db.execute(
             """SELECT id,profile,listing,revision FROM users WHERE role='advocate' AND enabled
@@ -278,12 +282,27 @@ def routes(workspace, personal):
         audit(db, user, "Listing " + status.lower(), target)
         return snapshot(*auth)
 
+    @api.post("/applications/{target}")
+    def admission(target: UUID, data: Switch, auth=Depends(workspace)):
+        db, user = auth
+        require(user, "admin")
+        status = "Approved" if data.active else "Rejected"
+        if not db.execute(
+            """UPDATE users SET admission=%s,revision=revision+1
+               WHERE id=%s AND role='advocate' AND enabled AND email_verified
+               AND admission='Pending' AND revision=%s""",
+            (status, target, data.revision),
+        ).rowcount:
+            raise conflict()
+        audit(db, user, "Application " + status.lower(), target)
+        return snapshot(*auth)
+
     @api.post("/accounts/{target}")
     def account(target: UUID, data: Switch, auth=Depends(workspace)):
         db, user = auth
         require(user, "admin")
         if not db.execute(
-            """UPDATE users SET enabled=%s,revision=revision+1 WHERE id=%s AND role<>'admin'
+            """UPDATE users SET enabled=%s,revision=revision+1 WHERE id=%s AND role<>'admin' AND admission='Approved'
                AND revision=%s AND enabled<>%s""", (data.active, target, data.revision, data.active)
         ).rowcount:
             raise conflict()
