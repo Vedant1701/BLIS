@@ -182,7 +182,10 @@ export function ChatScreen({
           <Icon name="chat" size={18} />
           <div>
             <b>Current conversation</b>
-            <small>{messages.length} messages sent</small>
+            <small>
+              {messages.length} {messages.length === 1 ? "message" : "messages"}{" "}
+              sent
+            </small>
           </div>
         </div>
         <p className="muted small">

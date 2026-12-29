@@ -8,10 +8,12 @@ Run [the standard checks](../SETUP.md#5-run-the-automated-tests) against a dispo
 |---|---|
 | Retrieval | Built 4,009 vectors from the five pinned editions. Checked all 1,197 section links against the index, 24 fixed English, Hindi and Marathi queries against expected first results and PDF pages, and eight English semantic queries. Highlighted sentences were checked against their source passages. |
 | Error handling | Checked invalid references, incomplete comparisons, age of saved references, out-of-range navigation, unsupported languages, tampered page numbers and simulated source download failures. |
-| Browser | Exercised source comparison, context and clearing, reload, export without the question, Advocate privacy, phone layout, semantic lookup and local model follow-ups in Chromium. Read a synthetic printed English PNG and an image-only PDF using real OCR. Checked for external requests and request bodies during processing. |
+| Browser | Exercised source comparison, context and clearing, reload, export without the question, Advocate privacy, phone layout, semantic lookup and local model follow-ups in Chromium. Read synthetic English, Hindi and Marathi PNGs and an English image-only PDF with real OCR. Rejected an invalid JPEG. Checked for external requests and request bodies during processing. |
 | Upgrade | Created a Phase 8 fixture in a fresh PostgreSQL 16 cluster and ran Phase 9 startup repeatedly. Verified login, retained case, draft and original citation, new CPA lookup and a fresh source review flag. A separate temporary cluster restart check passed. |
 
-The [research fixtures](../blis-backend/test_research.py) measure regression on known examples. They do not estimate accuracy on unseen questions. The page checks compare with the manifest and index. Independent legal review of each provision, native-language OCR accuracy, Windows execution, live mailbox delivery and load testing remain open. See the [Phase 9 guide](PHASE9.md) for model setup and coverage.
+To include the two printed Devanagari samples, install Noto Sans Devanagari and set `$env:BLIS_TEST_DEVANAGARI = "1"` before running Playwright. The browser test also fails on unexpected console errors.
+
+The [research fixtures](../blis-backend/test_research.py) measure regression on known examples. They do not estimate accuracy on unseen questions. The page checks compare with the manifest and index. Independent legal review of each provision, OCR accuracy on real documents, Windows execution, live mailbox delivery and load testing remain open. See the [Phase 9 guide](PHASE9.md) for model setup and coverage.
 
 ## Phase 8 · 23 December 2026
 

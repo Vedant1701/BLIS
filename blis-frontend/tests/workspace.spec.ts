@@ -923,18 +923,23 @@ test("Phase 9 reads an image and a scanned PDF on device without sending the fil
   await page.goto("/citizen/documents");
   const input = page.getByLabel("Choose sample file");
   await expect(input).toBeAttached();
-  const image = await page.evaluate(() => {
-    const c = document.createElement("canvas");
-    c.width = 1250;
-    c.height = 180;
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = "white";
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.fillStyle = "black";
-    ctx.font = "bold 52px Arial";
-    ctx.fillText("Payment must arrive within 15 days.", 40, 105);
-    return c.toDataURL();
-  });
+  const printed = (text: string, native = false) =>
+    page.evaluate(
+      ({ text, native }) => {
+        const c = document.createElement("canvas");
+        c.width = native ? 960 : 1250;
+        c.height = native ? 220 : 180;
+        const ctx = c.getContext("2d")!;
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "black";
+        ctx.font = native ? "68px Noto Sans Devanagari" : "bold 52px Arial";
+        ctx.fillText(text, native ? 50 : 40, native ? 130 : 105);
+        return c.toDataURL();
+      },
+      { text, native },
+    );
+  const image = await printed("Payment must arrive within 15 days.");
   const doc = await page.context().newPage();
   await doc.setContent('<img style="width:100%" src="' + image + '"/>');
   const pdf = await doc.pdf();
@@ -966,6 +971,26 @@ test("Phase 9 reads an image and a scanned PDF on device without sending the fil
       { timeout: 35000 },
     );
     await expect(button(page, "Download OCR text")).toBeVisible();
+  }
+  // Requires the Noto Sans Devanagari font in the browser environment.
+  if (process.env.BLIS_TEST_DEVANAGARI === "1") {
+    for (const [lang, text] of [
+      ["hin", "सूचना का अधिकार"],
+      ["mar", "माहितीचा अधिकार"],
+    ]) {
+      const scan = await printed(text, true);
+      await input.setInputFiles({
+        name: lang + ".png",
+        mimeType: "image/png",
+        buffer: Buffer.from(scan.split(",")[1], "base64"),
+      });
+      await page.getByLabel("Printed language").selectOption(lang);
+      await button(page, "Analyze document").click();
+      await expect(page.locator(".source-extract .record-text")).toHaveText(
+        text,
+        { timeout: 25000 },
+      );
+    }
   }
   await input.setInputFiles({
     name: "corrupt.jpg",
