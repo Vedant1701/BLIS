@@ -9,13 +9,97 @@ class Research(unittest.TestCase):
     setUp = test_api.Accounts.setUp
     signin = test_api.Accounts.signin
 
+    def test_phase9_reading_guides(self):
+        # Independent expected page numbers, including aliases and native numerals.
+        cases = [
+            ("How do I file a consumer complaint?", "CPA", 35, 21),
+            ("Consumer complaint time limit", "CPA", 69, 30),
+            ("Product liability", "CPA", 83, 33),
+            ("Online shopping", "CPA", 94, 36),
+            ("How do I file an RTI application?", "RTI", 6, 9),
+            ("How long to respond to an RTI request?", "RTI", 7, 9),
+            ("RTI exemptions", "RTI", 8, 10),
+            ("Right to Information Act, 2005 appeal", "RTI", 19, 17),
+            ("चोरी क्या है?", "BNS", 303, 88),
+            ("भारतीय न्याय संहिता धारा ३१८", "BNS", 318, 95),
+            ("अग्रिम जमानत", "BNSS", 482, 163),
+            ("डिजिटल सबूत", "BSA", 63, 30),
+            ("आरटीआई धारा ६", "RTI", 6, 9),
+            ("सूचना का अधिकार अपील", "RTI", 19, 17),
+            ("उपभोक्ता शिकायत कैसे करें?", "CPA", 35, 21),
+            ("ऑनलाइन खरीदारी", "CPA", 94, 36),
+            ("मानहानी", "BNS", 356, 108),
+            ("एफआयआर कसा नोंदवावा?", "BNSS", 173, 69),
+            ("अदखलपात्र गुन्हा", "BNSS", 174, 70),
+            ("दुय्यम पुरावा", "BSA", 58, 28),
+            ("माहितीचा अधिकार अर्ज", "RTI", 6, 9),
+            ("आरटीआय उत्तर किती दिवस", "RTI", 7, 9),
+            ("ग्राहक तक्रार कशी करावी?", "CPA", 35, 21),
+            ("ग्राहक संरक्षण कायदा कलम ६९", "CPA", 69, 30),
+        ]
+        with main.connect() as db:
+            for i, (q, code, number, page) in enumerate(cases):
+                lang = ("English", "Hindi", "Marathi")[i // 8]
+                with self.subTest(question=q):
+                    result = research.search(db, q, lang)
+                    self.assertTrue(result["sources"])
+                    source = result["sources"][0]
+                    self.assertEqual((source["act"], source["section"], source["page"]), (code, number, page))
+                    self.assertEqual(result["language"], lang)
+                    if lang != "English":
+                        self.assertRegex(result["answer"], r"[\u0900-\u097f]")
+                        self.assertIn(f"{code}:{number}", research.guidance.GUIDES)
+
+    def test_explicit_context_and_comparison(self):
+        self.signin()
+        url = self.url + "/messages"
+        scope = {"act": "RTI", "section": 7, "revision": research.REVISION}
+        def ask(q, context=scope):
+            response = self.client.post(url, json={"question": q, "context": context})
+            self.assertEqual(response.status_code, 201)
+            return response.json()
+        for q, act, num in [("next section", "RTI", 8), ("Section 6", "RTI", 6),
+                            ("previous section", "RTI", 6), ("appeal", "RTI", 19),
+                            ("CPA 35", "CPA", 35)]:
+            result = ask(q)
+            self.assertEqual(result["context"], scope)
+            top = result["sources"][0]
+            self.assertEqual((top["act"], top["section"]), (act, num))
+        self.assertFalse(ask("next section", {**scope, "revision": "0"*64})["sources"])
+        self.assertFalse(ask("next section", {**scope, "section": 31})["sources"])
+        self.assertFalse(ask("previous section", {**scope, "section": 1})["sources"])
+        for extra in [{"language": "French"}, {"context": {**scope, "act": "IPC"}},
+                      {"context": {**scope, "section": 0}}, {"context": {**scope, "url": "fake"}}]:
+            self.assertEqual(self.client.post(url, json={"question": "6", **extra}).status_code, 422)
+        result = ask("compare RTI 6 and CPA 35", None)
+        self.assertEqual(result["mode"], "comparison")
+        self.assertEqual([(s["act"], s["section"]) for s in result["sources"]], [("RTI", 6), ("CPA", 35)])
+        self.assertEqual(self.client.get(self.url).json()["messages"][-1], result)
+
+    def test_refuse_unsupported_or_incomplete_comparisons(self):
+        with main.connect() as db:
+            for q in ["RTI 6 vs RTI 6", "CPA 35 vs RTI 32", "RTI 6 vs", "compare RTI 6",
+                      "धारा ६", "कलम ३५", "आरटीआय ३२", "संविधान १४", "मौसम",
+                      "RTI 30 days", "CPA ₹100", "RTI ३० दिवस", "CPA 35(1)", "RTI 6 vs 7"]:
+                self.assertFalse(research.search(db, q)["sources"], q)
+
+    def test_source_check_reports_all_problems_without_updating(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        import prepare_search
+        results = [OSError("offline")] + [BytesIO(b"changed") for _ in range(4)]
+        with patch("prepare_search.urlopen", side_effect=results) as fetch, patch("builtins.print"):
+            with self.assertRaisesRegex(SystemExit, "BNS, BNSS, BSA, RTI, CPA"):
+                prepare_search.check_sources()
+            self.assertEqual(fetch.call_count, 5)
+
     def test_index(self):
         main.initialize()
         with main.connect() as db:
             count = db.execute("SELECT count(*) AS n FROM legal_sections WHERE revision=%s",
                                (research.REVISION,)).fetchone()["n"]
-            self.assertEqual(count, 1059)
-            for act, end in [("BNS",358),("BSA",170),("BNSS",531)]:
+            self.assertEqual(count, 1197)
+            for act, end in [("BNS",358),("BSA",170),("BNSS",531),("RTI",31),("CPA",107)]:
                 for n in [1,end]:
                     row = research.search(db,f"{act} {n}")["sources"][0]
                     self.assertEqual((row["act"],row["section"]), (act,n))
@@ -81,6 +165,7 @@ class Research(unittest.TestCase):
     def test_semantic_queries(self):
         index = research.semantic.load(research.REVISION)
         with main.connect() as db:
+            matched = 0
             for q, code, number in [
                 ("Someone took my bicycle without my permission", "BNS", 303),
                 ("Can I speak to an attorney while being questioned by police?", "BNSS", 38),
@@ -98,6 +183,11 @@ class Research(unittest.TestCase):
                     self.assertEqual((top["act"], top["section"]), (code, number))
                     self.assertEqual(index.docs[top["passage"]][4], top["excerpt"])
                     self.assertEqual(index.revision, result["passage_revision"])
+                    if "highlight" in top:
+                        matched += 1
+                        self.assertIn(top["highlight"], top["excerpt"])
+                        self.assertEqual(index.docs[top["passage"]][:2], [code, number])
+            self.assertGreater(matched, 0)
             for q in ["How to book train tickets?", "Can I get a divorce?", "weather tomorrow",
                       "IPC 420", "Section 63", "BNS and BSA 63"]:
                 self.assertEqual(research.search(db, q)["mode"], "unmatched", q)
@@ -110,7 +200,7 @@ class Research(unittest.TestCase):
         from encoder import HOME, verify
         from semantic import SearchIndex
         with self.assertRaises(ValueError):
-            SearchIndex(HOME / "passages.npz", "another-revision")
+            SearchIndex(HOME / "passages-v2.npz", "another-revision")
         with self.assertRaises(ValueError):
             verify(b"unexpected edition", research.SOURCES["BNS"]["sha256"])
 

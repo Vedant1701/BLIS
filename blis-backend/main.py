@@ -160,7 +160,18 @@ class Draft(Case):
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)]
 
 
+Act = Literal["BNS", "BNSS", "BSA", "RTI", "CPA"]
+
+
+class Reference(Input):
+    act: Act
+    section: int = Field(ge=1, le=531)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class Message(Input):
+    language: Literal["English", "Hindi", "Marathi"] = "English"
+    context: Reference | None = None
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1500)]
 
 
@@ -343,7 +354,8 @@ def load(auth=Depends(workspace)):
     messages = [{"question": r["question"], **(r["research"] or research.no_match(
         "Saved before section search was added. Ask again to look up the source."))} for r in rows]
     return {"user": user, "activity": activity, "portal": portals.snapshot(db, user), "questions": [r["question"] for r in messages],
-            "messages": messages, "evidenceReady": bool(semantic.load(research.REVISION) and evidence.enabled())}
+            "messages": messages, "researchRevision":research.REVISION, "passagesReady":bool(semantic.load(research.REVISION)),
+            "evidenceReady": bool(semantic.load(research.REVISION) and evidence.enabled())}
 
 
 @app.post("/api/workspace/{role}/cases", status_code=201)
@@ -369,7 +381,7 @@ def ask(data: Message, auth=Depends(workspace)):
     db, user = auth
     if user["role"] != "citizen":
         raise HTTPException(403, "Citizen chat only.")
-    reply = research.search(db, data.question)
+    reply = research.search(db, data.question, data.language, data.context)
     db.execute("INSERT INTO messages(owner_id,question,research) VALUES (%s,%s,%s)",
                (user["id"], data.question, Jsonb(reply)))
     return {"question": data.question, **reply}
@@ -377,12 +389,12 @@ def ask(data: Message, auth=Depends(workspace)):
 
 @app.post("/api/workspace/{role}/search")
 def search_sections(data: Message, auth=Depends(personal)):
-    return research.search(auth[0], data.question)
+    return research.search(auth[0], data.question, data.language, data.context)
 
 
 class FollowUp(Input):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=350)]
-    act: Literal["BNS", "BNSS", "BSA"]
+    act: Act
     section: int = Field(ge=1, le=531)
     revision: str = Field(min_length=64, max_length=64)
 

@@ -10,6 +10,7 @@ import {
   Panel,
   downloadText,
 } from "@/shared/ui";
+import { languages, type ScanLanguage } from "./ocr";
 import { readFile, exportWord, type Report } from "./documents";
 export class DraftingScreen extends React.Component<
   { templates: string[]; onSaved: (title: string, body: string) => void },
@@ -162,6 +163,14 @@ export function UploadScreen({ kind }: { kind: "judgments" | "documents" }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const input = React.useRef<HTMLInputElement>(null);
+  const [scan, setScan] = React.useState(false);
+  const [language, setLanguage] = React.useState<ScanLanguage>("eng");
+  const [progress, setProgress] = React.useState("");
+  const controller = React.useRef<AbortController | null>(null);
+  React.useEffect(() => () => controller.current?.abort(), []);
+  const image = /\.(png|jpe?g)$/i.test(file?.name || "");
+  const pdf = /\.pdf$/i.test(file?.name || "");
+  const ocr = image || (pdf && scan);
   const action = judgment ? "Summarize judgment" : "Analyze document";
   const clear = () => {
     setReport(null);
@@ -174,12 +183,23 @@ export function UploadScreen({ kind }: { kind: "judgments" | "documents" }) {
     setBusy(true);
     setError("");
     setReport(null);
+    const run = new AbortController();
+    controller.current = run;
+    setProgress("");
     try {
-      setReport(await readFile(file, judgment));
+      const result = await readFile(
+        file,
+        judgment,
+        ocr
+          ? { language, signal: run.signal, progress: setProgress }
+          : undefined,
+      );
+      if (!run.signal.aborted) setReport(result);
     } catch (e) {
+      if (run.signal.aborted) return;
       const detail =
         e instanceof Error &&
-        /^(No selectable|Please choose|Choose a non-empty|Use a shorter|The DOCX|Invalid PDF)/.test(
+        /^(OCR|No selectable|Please choose|Choose a non-empty|Use a shorter|The DOCX|Invalid PDF)/.test(
           e.message,
         )
           ? e.message
@@ -187,6 +207,7 @@ export function UploadScreen({ kind }: { kind: "judgments" | "documents" }) {
       setError(detail);
     } finally {
       setBusy(false);
+      setProgress("");
     }
   }
   return (
@@ -200,34 +221,84 @@ export function UploadScreen({ kind }: { kind: "judgments" | "documents" }) {
         <Panel>
           <h3>{judgment ? "Select a judgment" : "Select a document"}</h3>
           <p className="muted">
-            Use fictional examples. File contents stay in this tab. No OCR is
-            performed.
+            Use fictional examples. Files stay on this device. For a scan,
+            select the printed language and check names, numbers and dates
+            against the original.
           </p>
           <label className="upload-zone">
             <Icon name="upload" size={34} />
             <b>{file?.name || "Choose a sample file"}</b>
-            <span>PDF, TXT or DOCX · maximum 10 MB</span>
+            <span>PDF, TXT, DOCX, PNG or JPEG · up to 10 MB</span>
             <input
               ref={input}
               type="file"
               disabled={busy}
               aria-label="Choose sample file"
-              accept=".pdf,.txt,.docx"
+              accept=".pdf,.txt,.docx,.png,.jpg,.jpeg"
               onChange={(e) => {
                 const f = e.target.files?.[0] ?? null;
                 const invalid =
                   f &&
-                  (!/\.(pdf|txt|docx)$/i.test(f.name) ||
+                  (!/\.(pdf|txt|docx|png|jpe?g)$/i.test(f.name) ||
                     !f.size ||
                     f.size > 10 * 1024 * 1024);
                 setReport(null);
+                setScan(false);
                 setFile(invalid ? null : f);
                 setError(
-                  invalid ? "Select a PDF, TXT or DOCX under 10 MB." : "",
+                  invalid
+                    ? "Select a PDF, TXT, DOCX, PNG or JPEG up to 10 MB."
+                    : "",
                 );
               }}
             />
           </label>
+          {pdf && (
+            <label className="scan-option">
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={scan}
+                onChange={(e) => {
+                  setScan(e.target.checked);
+                  setReport(null);
+                }}
+              />
+              Read scanned pages with OCR · up to 10
+            </label>
+          )}
+          {ocr && (
+            <div className="form">
+              <label>
+                Printed language
+                <select
+                  disabled={busy}
+                  value={language}
+                  onChange={(e) => {
+                    setLanguage(e.target.value as ScanLanguage);
+                    setReport(null);
+                  }}
+                >
+                  {Object.entries(languages).map(([id, name]) => (
+                    <option value={id} key={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {busy && ocr && (
+            <div className="scan-option" role="status">
+              {progress}
+              <Button
+                kind="secondary"
+                onClick={() => controller.current?.abort()}
+              >
+                Cancel OCR
+              </Button>
+            </div>
+          )}
           {error && (
             <p className="error-text" role="alert">
               {error}
@@ -255,12 +326,51 @@ export function UploadScreen({ kind }: { kind: "judgments" | "documents" }) {
                 {report.words.toLocaleString()} words · {report.count}{" "}
                 {file?.name.toLowerCase().endsWith(".pdf")
                   ? "pages"
-                  : "paragraphs"}
+                  : image
+                    ? "image"
+                    : "paragraphs"}
               </p>
               <Notice>
                 Keyword matches may miss important passages. Check the original
                 before drawing conclusions.
               </Notice>
+              {!!report.empty.length && (
+                <p role="status">
+                  No text on {report.empty.slice(0, 5).join(", ")}
+                  {report.empty.length > 5 ? "…" : ""}. Try OCR for scanned
+                  pages.
+                </p>
+              )}
+              {!!report.scans.length && (
+                <section className="result-block">
+                  <h4>Recognized text</h4>
+                  <p className="muted small">
+                    OCR confidence is an estimate. The topic filters below use
+                    English keywords.
+                  </p>
+                  {report.scans.map((row) => (
+                    <details key={row.source} className="source-extract">
+                      <summary>
+                        {row.source} · {row.confidence}% confidence
+                      </summary>
+                      <p className="record-text">{row.text}</p>
+                    </details>
+                  ))}
+                  <Button
+                    kind="secondary"
+                    onClick={() =>
+                      downloadText(
+                        "blis-ocr.txt",
+                        report.scans
+                          .map((r) => r.source + "\n" + r.text)
+                          .join("\n\n"),
+                      )
+                    }
+                  >
+                    Download OCR text
+                  </Button>
+                </section>
+              )}
               {report.groups.map((group) => (
                 <section className="result-block" key={group.label}>
                   <h4>{group.label}</h4>
@@ -301,7 +411,7 @@ export function UploadScreen({ kind }: { kind: "judgments" | "documents" }) {
             <Empty
               icon="book"
               title="No analysis yet"
-              description="Choose a file with selectable text to get started."
+              description="Choose a text document or a printed scan to get started."
             />
           )}
         </Panel>

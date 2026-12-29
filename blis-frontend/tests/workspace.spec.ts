@@ -702,6 +702,14 @@ test("admin hides and restores an outline, reviews an edition and checks audit h
   await item.getByRole("button", { name: "Show" }).click();
   await expect(item.getByText("Available")).toBeVisible();
   await page.goto("/admin/legal-sources");
+  for (const [act, count] of [
+    ["RTI", "31 sections"],
+    ["CPA", "107 sections"],
+  ]) {
+    await expect(
+      page.locator(".directory-row").filter({ hasText: act }),
+    ).toContainText(count);
+  }
   const bsa = page.locator(".directory-row").filter({ hasText: "BSA" });
   await expect(bsa.getByText(/170 sections/)).toBeVisible();
   await bsa.getByRole("button", { name: "Mark reviewed" }).click();
@@ -863,4 +871,134 @@ test("provisioned administrator verifies email in settings", async ({
   await field.fill(readCode("admin-" + process.env.E2E_RUN + "@example.test"));
   await button(page, "Verify email").click();
   await expect(page.getByText(/· Email verified/)).toBeVisible();
+});
+
+test("Phase 9 compares sources, exports only the result and supports explicit context", async ({
+  page,
+}) => {
+  await citizen(page);
+  await page.goto("/citizen/chat");
+  const ask = async (q: string) => {
+    await page.getByRole("textbox", { name: "Ask a legal question" }).fill(q);
+    await button(page, "Send question").click();
+    await expect(page.getByText(q, { exact: true })).toBeVisible();
+  };
+  await ask("compare RTI 6 and RTI 7");
+  await expect(page.locator(".law-compare .law-reference")).toHaveCount(2);
+  const pending = page.waitForEvent("download");
+  await button(page, "Download brief").click();
+  const text = readFileSync(await (await pending).path(), "utf-8");
+  expect(text).toContain("RTI §6");
+  expect(text).toContain("RTI §7");
+  expect(text).toContain("indiacode.gov.in");
+  expect(text).not.toContain("compare RTI 6 and RTI 7");
+  await button(page, "Continue from RTI §7").click();
+  await button(page, "Next section").click();
+  await expect(page.locator(".law-reference").last()).toContainText("RTI §8");
+  await expect(page.locator(".research-scope")).toContainText("RTI §8");
+  await button(page, "Next section").click();
+  await expect(page.locator(".research-scope")).toContainText("RTI §9");
+  await button(page, "Clear context").click();
+  await ask("section 8");
+  await expect(page.getByText("No match")).toBeVisible();
+  await page.getByLabel("Reading guide").selectOption("Hindi");
+  await ask("चोरी क्या है?");
+  await expect(page.locator(".assistant-message p[lang=hi]")).toContainText(
+    "चोरी",
+  );
+  await page.getByLabel("Reading guide").selectOption("Marathi");
+  await ask("आरटीआय कलम ६");
+  await page.reload();
+  await expect(page.locator(".assistant-message p[lang=mr]")).toContainText(
+    "माहिती",
+  );
+  await expect(page.locator(".research-scope")).toHaveCount(0);
+});
+
+test("Phase 9 reads an image and a scanned PDF on device without sending the file", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await citizen(page);
+  await page.goto("/citizen/documents");
+  const input = page.getByLabel("Choose sample file");
+  await expect(input).toBeAttached();
+  const printed = (text: string, native = false) =>
+    page.evaluate(
+      ({ text, native }) => {
+        const c = document.createElement("canvas");
+        c.width = native ? 960 : 1250;
+        c.height = native ? 220 : 180;
+        const ctx = c.getContext("2d")!;
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "black";
+        ctx.font = native ? "68px Noto Sans Devanagari" : "bold 52px Arial";
+        ctx.fillText(text, native ? 50 : 40, native ? 130 : 105);
+        return c.toDataURL();
+      },
+      { text, native },
+    );
+  const image = await printed("Payment must arrive within 15 days.");
+  const doc = await page.context().newPage();
+  await doc.setContent('<img style="width:100%" src="' + image + '"/>');
+  const pdf = await doc.pdf();
+  await doc.close();
+  const sent: string[] = [];
+  const origin = new URL(page.url()).origin;
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (
+      r.postDataBuffer()?.length ||
+      (url.protocol.startsWith("http") && url.origin !== origin)
+    )
+      sent.push(r.url());
+  });
+  for (const file of [
+    {
+      name: "scan.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(image.split(",")[1], "base64"),
+    },
+    { name: "scan.pdf", mimeType: "application/pdf", buffer: pdf },
+  ]) {
+    await input.setInputFiles(file);
+    if (file.name.endsWith("pdf"))
+      await page.getByRole("checkbox", { name: /Read scanned pages/ }).check();
+    await button(page, "Analyze document").click();
+    await expect(page.locator(".source-extract .record-text")).toContainText(
+      /Payment must arrive within 15 days/,
+      { timeout: 35000 },
+    );
+    await expect(button(page, "Download OCR text")).toBeVisible();
+  }
+  // Requires the Noto Sans Devanagari font in the browser environment.
+  if (process.env.BLIS_TEST_DEVANAGARI === "1") {
+    for (const [lang, text] of [
+      ["hin", "सूचना का अधिकार"],
+      ["mar", "माहितीचा अधिकार"],
+    ]) {
+      const scan = await printed(text, true);
+      await input.setInputFiles({
+        name: lang + ".png",
+        mimeType: "image/png",
+        buffer: Buffer.from(scan.split(",")[1], "base64"),
+      });
+      await page.getByLabel("Printed language").selectOption(lang);
+      await button(page, "Analyze document").click();
+      await expect(page.locator(".source-extract .record-text")).toHaveText(
+        text,
+        { timeout: 25000 },
+      );
+    }
+  }
+  await input.setInputFiles({
+    name: "corrupt.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("invalid"),
+  });
+  await button(page, "Analyze document").click();
+  await expect(page.getByText("OCR needs a PNG or JPEG image.")).toBeVisible();
+  await expect(button(page, "Download OCR text")).toHaveCount(0);
+  expect(sent).toEqual([]);
 });

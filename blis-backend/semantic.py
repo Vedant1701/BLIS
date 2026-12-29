@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 from functools import lru_cache
 from threading import BoundedSemaphore
 
@@ -12,7 +13,7 @@ GATE = BoundedSemaphore(2)
 
 @lru_cache(maxsize=1)
 def load(source):
-    path = HOME / "passages.npz"
+    path = HOME / "passages-v2.npz"
     if not path.exists() or os.getenv("BLIS_SEMANTIC", "1") == "0":
         return None
     return SearchIndex(path, source)
@@ -37,9 +38,11 @@ class SearchIndex:
         if self.matrix.shape != (len(self.docs), 384) or not np.isfinite(self.matrix).all():
             raise ValueError("Invalid search matrix")
         self.positions = {}
+        self.chunks = {}
         for pos, (a, n, page, heading, body) in enumerate(self.docs):
             if body:
                 self.positions.setdefault((a, n), pos)
+                self.chunks.setdefault((a, n), []).append(pos)
         self.engine = Encoder(HOME)
 
     def seed(self, db, sections, vector_enabled):
@@ -85,6 +88,37 @@ class SearchIndex:
                 continue
             hits.setdefault((a, n), (score, i))
         return hits
+
+    def best_span(self, key, question, position):
+        """Rerank bounded windows inside the cited section, then select a source sentence."""
+        tokens = set(re.findall(r"[a-z]{4,}", question)) - {
+            "does", "which", "from", "when", "where", "have", "that", "section", "what", "about"}
+        if not tokens:
+            return None
+        with GATE:
+            query = self.engine.encode([question])[0]
+        def score(i):
+            words = set(re.findall("[a-z]+", self.docs[i][4].lower()))
+            return float(self.matrix[i] @ query) + .14 * len(words & tokens) / len(tokens)
+        positions = sorted(self.chunks[key], key=score, reverse=True)[:3]
+        if position in self.chunks[key] and position not in positions:
+            positions.append(position)
+        candidates = {}
+        for i in positions:
+            for sentence in re.split(r"(?<=[.;!?])\s+(?=[A-Z(])", self.docs[i][4]):
+                if 35 <= len(sentence) <= 550 and sentence.endswith((".", ";", "!", "?")):
+                    candidates.setdefault(sentence, i)
+        if not candidates:
+            return None
+        texts = list(candidates)[:12]
+        with GATE:
+            similarity = self.engine.encode(texts) @ query
+        best = int(similarity.argmax())
+        span = texts[best]
+        pos = candidates[span]
+        if similarity[best] < .48 or span not in self.docs[pos][4]:
+            return None
+        return {**self.passage(key, pos), "highlight": span}
 
     def passage(self, key, position=None):
         pos = self.positions[key]

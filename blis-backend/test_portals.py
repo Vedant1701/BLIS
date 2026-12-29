@@ -197,7 +197,7 @@ class Portals(unittest.TestCase):
     def test_catalogue_and_audit(self):
         admin, c = self.account("admin"), self.account("citizen")
         data = admin.get("portal").json()
-        self.assertEqual(sum(r["sections"] for r in data["sources"]), 1059)
+        self.assertEqual(sum(r["sections"] for r in data["sources"]), 1197)
         for item in [data["templates"][0], data["sources"][0]]:
             key, active, rev = item["key"], item["active"], item["revision"]
             result = self.send(admin, "catalogue/" + key, revision=rev, active=not active)

@@ -14,7 +14,7 @@ Use Node.js 24. In `blis-frontend`, run `npm.cmd ci` after updating. Start the s
 
 Document processing uses the browser. There is no upload to the API. Clear the selection or leave the screen to discard it. Downloaded copies remain on the device. Drafts are stored in the account only when the user explicitly saves them.
 
-The extractive summary uses English keyword rules. Headings, footnotes and quotations can affect classification. It cannot establish the binding part of a judgment. Local search covers selected files only. The app does not search all Indian court decisions. There is no OCR. The reader limits files to 10 MB, 200 PDF pages and 750,000 characters. The combined judgment search limit is 25 MB.
+The extractive summary uses English keyword rules. Headings, footnotes and quotations can affect classification. It cannot establish the binding part of a judgment. Local search covers selected files only. The app does not search all Indian court decisions. [Phase 9](PHASE9.md#read-a-printed-scan) adds OCR for document analysis and judgment summarization. Precedent search still requires selectable text. The reader limits files to 10 MB, 200 PDF pages and 750,000 characters. The combined judgment search limit is 25 MB.
 
 ## IPC and BNS index
 

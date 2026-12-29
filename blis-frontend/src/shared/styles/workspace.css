@@ -63,3 +63,42 @@
 .access-links {display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .access-note {background:var(--teal-light);padding:12px;border-radius:8px;color:var(--teal);font-size:13px}
 @media(max-width:380px){.gate .access-card{padding:18px 14px}}
+
+/* Research controls and local scan progress */
+.research-options, .research-scope, .scan-option, .research-options label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.research-options {
+  margin: 10px 17px;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+.research-options select {
+  padding: 6px 10px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.research-scope, .matched-text {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.matched-text { margin-top: 10px; }
+.matched-text summary {cursor: pointer; font-weight: 600;}
+.matched-text blockquote {margin: 10px 0;}
+.law-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px,100%),1fr));
+  gap: 12px;
+}
+.law-compare > div { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.assistant-message > div {min-width: 0;}
+.scan-option {margin: 12px 0; font-size: 14px;}
+.scan-option input {width: auto;}

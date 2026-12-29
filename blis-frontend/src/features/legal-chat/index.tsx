@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { Badge, Button, Icon, Notice, Panel } from "@/shared/ui";
+import { Badge, Button, downloadText, Icon, Notice, Panel } from "@/shared/ui";
 export type Citation = {
   act: string;
   section: number;
@@ -10,19 +10,80 @@ export type Citation = {
   url: string;
   heading?: string;
   excerpt?: string;
+  highlight?: string;
+  guide?: string;
 };
+type Scope = { act: string; section: number; revision: string };
 export type Lookup = {
+  revision?: string;
+  language?: string;
+  context?: Scope;
   answer: string;
   passage_revision?: string;
   sources: Citation[];
-  mode: "section" | "keywords" | "hybrid" | "semantic" | "unmatched";
+  mode:
+    "section" | "keywords" | "hybrid" | "semantic" | "comparison" | "unmatched";
 };
 export type ChatMessage = Lookup & { question: string };
 export const prompts = [
   "What is theft?",
   "How do I file an FIR?",
   "BSA Section 63",
+  "RTI 6 vs RTI 7",
+  "How do I file a consumer complaint?",
 ];
+const starters = {
+  English: prompts,
+  Hindi: [
+    "चोरी क्या है?",
+    "एफआईआर कैसे दर्ज करें?",
+    "आरटीआई धारा ६",
+    "RTI 6 vs RTI 7",
+    "उपभोक्ता शिकायत कैसे करें?",
+  ],
+  Marathi: [
+    "चोरी म्हणजे काय?",
+    "एफआयआर कसा नोंदवावा?",
+    "आरटीआय कलम ६",
+    "RTI 6 vs RTI 7",
+    "ग्राहक तक्रार कशी करावी?",
+  ],
+};
+function brief(m: ChatMessage, stale: boolean) {
+  const lines = [
+    "BLIS | Research brief",
+    "India Code · " + (m.language || "English"),
+    "Index " + (m.revision || "unknown"),
+    stale
+      ? "Saved result from a different or unknown index. Run the search again."
+      : "",
+    "Educational use only. Check the full Act, exceptions and subsequent amendments.",
+    ...m.sources.flatMap((s, i) =>
+      [
+        "",
+        (m.mode === "comparison"
+          ? "Section " + (i + 1)
+          : i
+            ? "Related"
+            : "Primary") +
+          " · " +
+          s.act +
+          " §" +
+          s.section,
+        s.title,
+        "Edition " + s.edition + " · Section starts on PDF page " + s.page,
+        s.url,
+        s.guide && "Reading guide: " + s.guide,
+        s.highlight && "Partial extract: " + s.highlight,
+      ].filter(Boolean),
+    ),
+  ];
+  downloadText(
+    "BLIS-" + m.sources.map((s) => s.act + s.section).join("-") + ".txt",
+    lines.join("\n"),
+  );
+}
+
 function Reference({ source }: { source: Citation }) {
   return (
     <a
@@ -47,15 +108,62 @@ export function ChatScreen({
   messages,
   advocate = false,
   onSend,
+  revision,
+  defaultLanguage,
+  passagesReady,
   onClear,
   onSource,
 }: {
   messages: ChatMessage[];
   advocate?: boolean;
-  onSend: (q: string) => Promise<boolean>;
+  revision?: string;
+  defaultLanguage: string;
+  passagesReady?: boolean;
+  onSend: (q: string, language: string, context?: Scope) => Promise<boolean>;
   onClear: () => void;
   onSource: (message: ChatMessage) => void;
 }) {
+  const [language, setLanguage] = React.useState<keyof typeof starters>(
+    defaultLanguage === "Hindi" || defaultLanguage === "Marathi"
+      ? defaultLanguage
+      : "English",
+  );
+  const [scope, setScope] = React.useState<Scope>();
+  const [sending, setSending] = React.useState(false);
+  async function send(q: string) {
+    if (sending) return false;
+    setSending(true);
+    try {
+      return await onSend(q, language, scope);
+    } finally {
+      setSending(false);
+    }
+  }
+  React.useEffect(() => {
+    const latest = messages.at(-1);
+    if (!latest) {
+      setScope(undefined);
+      return;
+    }
+    // Only move an explicitly selected anchor. Never restore scope from saved history.
+    const from = latest.context;
+    const target = latest.sources[0];
+    if (
+      !from ||
+      !target ||
+      latest.mode !== "section" ||
+      latest.revision !== revision
+    )
+      return;
+    setScope((current) =>
+      current &&
+      current.act === from.act &&
+      current.section === from.section &&
+      current.revision === from.revision
+        ? { act: target.act, section: target.section, revision: from.revision }
+        : current,
+    );
+  }, [messages, revision]);
   const scroll = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const el = scroll.current;
@@ -74,7 +182,10 @@ export function ChatScreen({
           <Icon name="chat" size={18} />
           <div>
             <b>Current conversation</b>
-            <small>{messages.length} messages sent</small>
+            <small>
+              {messages.length} {messages.length === 1 ? "message" : "messages"}{" "}
+              sent
+            </small>
           </div>
         </div>
         <p className="muted small">
@@ -90,7 +201,7 @@ export function ChatScreen({
           </span>
           <div>
             <h3>{advocate ? "Statute research" : "BLIS legal assistant"}</h3>
-            <small className="muted">BNS · BNSS · BSA</small>
+            <small className="muted">BNS · BNSS · BSA · RTI · CPA</small>
           </div>
           <Badge tone="blue">India Code</Badge>
           <button
@@ -109,12 +220,12 @@ export function ChatScreen({
               </div>
               <h2>How can BLIS help?</h2>
               <p>
-                Search 1,059 sections by topic or Act and number. The index uses
-                the 6 October 2025 editions.
+                Search 1,197 sections by topic or Act and number. Compare two
+                sections with “vs”.
               </p>
               <div className="prompt-list">
-                {prompts.map((p) => (
-                  <button key={p} onClick={() => onSend(p)}>
+                {starters[language].map((p) => (
+                  <button key={p} disabled={sending} onClick={() => send(p)}>
                     {p}
                     <Icon name="arrow" size={17} />
                   </button>
@@ -122,47 +233,161 @@ export function ChatScreen({
               </div>
             </div>
           ) : (
-            messages.map((m, i) => (
-              <div className="message-pair" key={i}>
-                <div className="user-message">{m.question}</div>
-                <div className="assistant-message">
-                  <span className="icon-tile small-tile">
-                    <Icon name="spark" size={18} />
-                  </span>
-                  <div>
-                    <div className="message-title">
-                      BLIS{" "}
-                      <Badge tone={m.sources.length ? "blue" : "amber"}>
-                        {m.mode === "section"
-                          ? "Section lookup"
-                          : m.mode === "semantic"
-                            ? "Semantic match"
-                            : m.sources.length
-                              ? "Topic match"
-                              : "No match"}
-                      </Badge>
-                    </div>
-                    <p>{m.answer}</p>
-                    {m.sources[0] && (
-                      <>
-                        <Reference source={m.sources[0]} />
+            messages.map((m, i) => {
+              const stale = !m.revision || m.revision !== revision;
+              return (
+                <div className="message-pair" key={i}>
+                  <div className="user-message">{m.question}</div>
+                  <div className="assistant-message">
+                    <span className="icon-tile small-tile">
+                      <Icon name="spark" size={18} />
+                    </span>
+                    <div>
+                      <div className="message-title">
+                        BLIS{" "}
+                        <Badge tone={m.sources.length ? "blue" : "amber"}>
+                          {m.mode === "comparison"
+                            ? "Comparison"
+                            : m.mode === "section"
+                              ? "Section lookup"
+                              : m.mode === "semantic"
+                                ? "Semantic match"
+                                : m.sources.length
+                                  ? "Topic match"
+                                  : "No match"}
+                        </Badge>
+                      </div>
+                      {m.context && (
                         <small className="muted">
-                          Edition {m.sources[0].edition} · Check later
-                          amendments
+                          From {m.context.act} §{m.context.section}
                         </small>
-                      </>
-                    )}
-                    <button
-                      className="text-link law-info"
-                      onClick={() => onSource(m)}
-                    >
-                      <Icon name="book" size={16} /> Source information{" "}
-                      <Icon name="chevron" size={14} />
-                    </button>
+                      )}
+                      <p
+                        lang={
+                          m.language === "Hindi"
+                            ? "hi"
+                            : m.language === "Marathi"
+                              ? "mr"
+                              : "en"
+                        }
+                      >
+                        {m.answer}
+                      </p>
+                      {m.sources.length > 0 && (
+                        <>
+                          {stale && (
+                            <p role="status">
+                              Saved result from an older or unknown index.
+                              Search again to check the edition.
+                            </p>
+                          )}
+                          <div
+                            className={
+                              m.mode === "comparison" ? "law-compare" : ""
+                            }
+                          >
+                            {m.sources
+                              .slice(0, m.mode === "comparison" ? 2 : 1)
+                              .map((s) => (
+                                <div key={s.act + s.section}>
+                                  <Reference source={s} />
+                                  <small className="muted">
+                                    Edition {s.edition} · Check later amendments
+                                  </small>
+                                  {m.mode === "comparison" && <p>{s.guide}</p>}
+                                  {s.highlight && (
+                                    <details className="matched-text">
+                                      <summary>Matched passage</summary>
+                                      <blockquote>{s.highlight}</blockquote>
+                                      <small>
+                                        Partial extract · Verify in the original
+                                        PDF
+                                      </small>
+                                    </details>
+                                  )}
+                                  {!stale && revision && (
+                                    <button
+                                      className="text-link law-info"
+                                      onClick={() =>
+                                        setScope({
+                                          act: s.act,
+                                          section: s.section,
+                                          revision,
+                                        })
+                                      }
+                                    >
+                                      Continue from {s.act} §{s.section}
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                          </div>
+                          <button
+                            className="text-link law-info"
+                            onClick={() => brief(m, stale)}
+                          >
+                            Download brief
+                          </button>
+                        </>
+                      )}
+                      <button
+                        className="text-link law-info"
+                        onClick={() => onSource(m)}
+                      >
+                        <Icon name="book" size={16} /> Source information{" "}
+                        <Icon name="chevron" size={14} />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
+          )}
+        </div>
+        <div className="research-options">
+          <label>
+            Reading guide{" "}
+            <select
+              value={language}
+              onChange={(e) =>
+                setLanguage(e.target.value as keyof typeof starters)
+              }
+            >
+              <option value="English">English</option>
+              <option value="Hindi">हिन्दी</option>
+              <option value="Marathi">मराठी</option>
+            </select>
+          </label>
+          <small>
+            {passagesReady
+              ? "Local passage search"
+              : "Section & keyword search"}
+            {language !== "English" &&
+              " · Selected topics only · Sources in English"}
+          </small>
+          {scope && (
+            <div className="research-scope">
+              <strong>
+                {scope.act} §{scope.section}
+              </strong>
+              <button
+                className="text-link"
+                disabled={sending}
+                onClick={() => send("previous section")}
+              >
+                Previous section
+              </button>
+              <button
+                className="text-link"
+                disabled={sending}
+                onClick={() => send("next section")}
+              >
+                Next section
+              </button>
+              <button className="text-link" onClick={() => setScope(undefined)}>
+                Clear context
+              </button>
+            </div>
           )}
         </div>
         <form
@@ -173,7 +398,7 @@ export function ChatScreen({
             const value = String(new FormData(f).get("message") || "").trim();
             if (value) {
               if (
-                (await onSend(value)) &&
+                (await send(value)) &&
                 String(new FormData(f).get("message")).trim() === value
               )
                 f.reset();
@@ -191,7 +416,12 @@ export function ChatScreen({
             required
             maxLength={1500}
           />
-          <button aria-label="Send question" className="send" type="submit">
+          <button
+            disabled={sending}
+            aria-label="Send question"
+            className="send"
+            type="submit"
+          >
             <Icon name="send" />
           </button>
         </form>
@@ -305,18 +535,24 @@ export function SourceContent({
       {message.sources.length ? (
         <>
           <p>
-            {message.mode === "section"
-              ? "Exact section number"
-              : message.mode === "semantic"
-                ? "Ranked by meaning and keywords"
-                : "Ranked topic matches"}{" "}
+            {message.mode === "comparison"
+              ? "Two exact sections"
+              : message.mode === "section"
+                ? "Exact section number"
+                : message.mode === "semantic"
+                  ? "Ranked by meaning and keywords"
+                  : "Ranked topic matches"}{" "}
             · India Code
           </p>
           {message.sources.map((s, i) => (
             <section key={s.act + s.section} className="law-detail">
               <small className="muted">
-                {i === 0 ? "Primary result" : "Related section"} · Edition{" "}
-                {s.edition}
+                {message.mode === "comparison"
+                  ? "Section " + (i + 1)
+                  : i === 0
+                    ? "Primary result"
+                    : "Related section"}{" "}
+                · Edition {s.edition}
               </small>
               <h3>{s.title}</h3>
               {s.excerpt && (
