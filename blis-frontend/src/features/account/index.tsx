@@ -315,19 +315,27 @@ export function SettingsScreen({
         <h3>Workspace preferences</h3>
         <div className="setting-row">
           <div>
-            <b>Interface language</b>
-            <p>English is implemented; other languages are planned.</p>
+            <b>Research language</b>
+            <p>
+              Hindi and Marathi guides cover selected topics. The workspace and
+              source PDFs use English.
+            </p>
           </div>
           <select
             aria-label="Preferred language"
             value={language}
             onChange={(e) => onLanguage(e.target.value)}
           >
-            {["English", "Hindi", "Marathi", "Tamil", "Telugu", "Bengali"].map(
-              (x) => (
-                <option key={x}>{x}</option>
-              ),
-            )}
+            {[
+              "English",
+              "Hindi",
+              "Marathi",
+              ...(["Tamil", "Telugu", "Bengali"].includes(language)
+                ? [language]
+                : []),
+            ].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
           </select>
         </div>
         <div className="setting-row">

@@ -1,6 +1,8 @@
-# BLIS Phase 8 • Windows PowerShell
+# BLIS Phase 9 • Windows PowerShell
 
-Use Node.js 24 and Git. This guide uses an existing PostgreSQL service on port 5432. Phase 7 was tested with Python 3.12 and PostgreSQL 16 on Linux. Phase 2 was also checked with Python 3.13 and PostgreSQL 19 on Windows. The two services run locally. Use fictional information only.
+Use Node.js 24 and Git. This guide uses an existing PostgreSQL service on port 5432. Phase 9 was tested with Python 3.12 and PostgreSQL 16 on Linux. Phase 2 was also checked with Python 3.13 and PostgreSQL 19 on Windows. The two services run locally. Use fictional information only.
+
+For an existing installation, see [the Phase 9 upgrade steps](docs/PHASE9.md). Install frontend dependencies again for the OCR files. Rebuild the optional search model index if you used it previously.
 
 ## 1. Prepare a local database
 
@@ -85,4 +87,4 @@ Playwright starts its own API and production web server. Test accounts use gener
 - Public signup creates citizens. Server-side sessions last eight hours. Sign out revokes the current token. Each user owns their cases, draft text, questions and preferences. Advocates choose whether to submit a directory listing.
 - Cases support private notes, status, manual hearing dates and deletion. Drafts reopen as read-only text. Citizen chat saves results with their citations. Earlier questions can be submitted again. Advocate searches are temporary. Starting a new chat asks before deleting saved questions.
 - [Search enhancements](docs/PHASE4.md), [source follow-ups](docs/PHASE5.md) and [browser-based file tools](docs/PHASE6.md) are available. See the [three-portal walkthrough](docs/PHASE7.md) for reviews, appointments, private client notes, account suspension and catalogue controls. Non-English language selections save a preference only.
-- This is a local academic build. Before public use, add TLS with COOKIE_SECURE=1, verified email and recovery, appropriate registration and request limits, database migration and backup procedures, privacy review and independent security testing. Keep credentials, case data and environment files out of Git.
+- This is a local academic build. Before public use, add TLS with COOKIE_SECURE=1, test real mailbox delivery and recovery, appropriate registration and request limits, database migration and backup procedures, privacy review and independent security testing. Keep credentials, case data and environment files out of Git.

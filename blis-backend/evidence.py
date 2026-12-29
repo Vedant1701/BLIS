@@ -137,6 +137,6 @@ def select(index, key, question):
 
 
 if __name__ == "__main__":
-    if not (HOME / "passages.npz").exists():
+    if not (HOME / "passages-v2.npz").exists():
         raise SystemExit("Run prepare_search.py first.")
     install()

@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 import semantic
+import guidance
 
 ROOT = Path(__file__).with_name("corpus")
 FILES = [(ROOT / name).read_text(encoding="utf8").encode("utf8") for name in ("sources.json", "index.json", "notes.json")]
@@ -67,24 +68,79 @@ def no_match(reason):
     return {"answer": reason, "sources": [], "mode": "unmatched"}
 
 
-def search(db, question):
+def search(db, question, language="English", context=None):
+    text = guidance.normalize(question, SOURCES).strip()
+    if context:
+        previous = (context.act, context.section)
+        if context.revision != REVISION or previous not in ROWS:
+            return no_match("The source edition changed. Search again before continuing.")
+        if not re.search(r"\b(bnss|bns|bsa|rti|cpa)\b", text):
+            steps = {"next section": 1, "previous section": -1, "this section": 0,
+                     "पुढील कलम": 1, "अगली धारा": 1, "मागील कलम": -1, "पिछली धारा": -1}
+            raw = question.strip(" ?.").lower()
+            text = (f"{context.act.lower()} {context.section + steps[raw]}" if raw in steps
+                    else context.act.lower() + " " + text)
+    # A date, amount or duration alone cannot identify a section.
+    if re.search(r"\d+\s*(?:days?|months?|years?|hours?|rupees?|दिन|दिवस|साल|वर्ष|तास|रुपये)|[₹$]\s*\d", text):
+        return no_match("Give the topic without personal amounts or dates, or specify a section.")
+    comparison = re.fullmatch(
+        r"(?:compare )?(bnss|bns|bsa|rti|cpa)\s*§?\s*(\d{1,3})\s+(?:vs\.?|and|और|आणि)\s+"
+        r"(bnss|bns|bsa|rti|cpa)\s*§?\s*(\d{1,3})[?.]?", text)
+    if comparison and (text.startswith("compare ") or " vs" in text):
+        a, n, b, m = comparison.groups()
+        first, second = _find(db, f"{a} {n}"), _find(db, f"{b} {m}")
+        if not first["sources"] or not second["sources"] or (a, int(n)) == (b, int(m)):
+            return no_match("Use two distinct indexed sections, for example RTI 6 vs RTI 7.")
+        result = {**first, "sources": first["sources"] + second["sources"], "mode": "comparison"}
+    elif re.search(r"\b(compare|vs)\b", text):
+        return no_match("Compare two complete references, for example RTI 6 vs RTI 7.")
+    else:
+        result = _find(db, text)
+    result["language"] = language
+    if context:
+        result["context"] = context.model_dump()
+    if not result["sources"]:
+        if language != "English":
+            result["answer"] = ("स्पष्ट संदर्भ नहीं मिला। एक अधिनियम और धारा लिखें, जैसे RTI 6।"
+                                if language == "Hindi" else
+                                "स्पष्ट संदर्भ सापडला नाही. एक कायदा व कलम लिहा, उदा. RTI 6.")
+        return result
+    for src in result["sources"]:
+        key = f"{src['act']}:{src['section']}"
+        local = guidance.wording(key, language)
+        note = NOTES.get(key)
+        src["guide"] = local or (note[1] if note else src.get("heading") or
+                                 f"Read the full section on PDF page {src['page']}.")
+    if result["mode"] == "comparison":
+        result["answer"] = {"Hindi":"दोनों धाराओं के स्रोत", "Marathi":"दोन्ही कलमांचे स्रोत"}.get(
+            language, "Compare these sections in their original context.")
+    elif language != "English":
+        result["answer"] = result["sources"][0]["guide"]
+    return result
+
+
+def _find(db, text):
     index = semantic.load(REVISION)
     hits = {}
-    text = question.lower()
-    for code, source in SOURCES.items():
-        text = text.replace(source["title"].split(",")[0].lower(), code.lower())
-    text = re.sub(r"\b(?:of\s+)?(?:the\s+)?(bns|bnss|bsa),?\s+2023\b", r"\1", text)
-    text = re.sub(r"\b(bnss|bns|bsa|sec|section)(?=[0-9])", r"\1 ", text)
-    acts = {a.upper() for a in re.findall(r"\b(?:bnss|bns|bsa)\b", text)}
-    if re.search(r"\b(ipc|crpc|iea|indian penal code|indian evidence act|constitution|consumer protection|pocso|it act|ndps)\b", text):
-        return no_match("This index covers BNS, BNSS and BSA only. It cannot map older or unrelated laws.")
+    acts = {a.upper() for a in re.findall(r"\b(?:bnss|bns|bsa|rti|cpa)\b", text)}
+    if re.search(r"\b(ipc|crpc|iea|indian penal code|indian evidence act|constitution|pocso|it act|ndps|"
+                 r"divorce|copyright|tax|weather|tickets|passport)\b|संविधान|आईपीसी|तलाक|घटस्फोट", text):
+        return no_match("This index covers BNS, BNSS, BSA, RTI and CPA only. Try a supported Act.")
     if len(acts) > 1:
         return no_match("Please ask about one Act at a time.")
     act = next(iter(acts), None)
     numbers = re.findall(r"(?<!\w)\d+(?!\w)", text)
     if re.search(r"\d+[a-z]|\d+\s*\(|(?:^|\s)-\d|[a-z]\d", text):
         return no_match("Only whole sections are indexed. Try an Act and section number, such as BNS 303.")
-    if numbers or "§" in text or text.strip() in {"section", "sec"}:
+    topic = guidance.topic(text, act) if not numbers else None
+    if topic:
+        code, number = topic
+        results = db.execute("SELECT act,section_no,pdf_page FROM legal_sections WHERE revision=%s "
+                             "AND act=%s AND section_no=%s", (REVISION,code,number)).fetchall()
+        mode = "keywords"
+    elif not numbers and re.search(r"[\u0900-\u097f]", text):
+        return no_match("No clear topic match. Try a supported Act and section number.")
+    elif numbers or "§" in text or text.strip() in {"section", "sec"}:
         if not act or len(numbers) != 1 or len(numbers[0]) > 3:
             return no_match("Specify one Act and one section number, for example BNSS 173.")
         number = int(numbers[0])
@@ -97,7 +153,7 @@ def search(db, question):
         text = re.sub(r"non[- ]cognizable", "noncognizable", text)
         text = re.sub(r"\b(?:f\.i\.r\.?|e[- ]fir)\b", "fir", text)
         terms = set(re.findall("[a-z]{3,}", text)) - SKIP
-        terms -= {"bnss", "bns", "bsa"}
+        terms -= {a.lower() for a in SOURCES}
         terms = {w for w in terms if w in FREQ}
         if (not terms and not index) or len(terms) > 12:
             return no_match("No clear match. Try a specific topic such as theft, anticipatory bail or electronic evidence.")
@@ -146,6 +202,10 @@ def search(db, question):
         if index:
             pos = hits.get((code, num), (None, None))[1]
             sources[-1].update(index.passage((code, num), pos))
+            if mode != "section":
+                highlight = index.best_span((code, num), text, pos)
+                if highlight:
+                    sources[-1].update(highlight)
     if not sources:
         return no_match("No reliable section match. Try one Act and number, such as BSA 63.")
     first = sources[0]

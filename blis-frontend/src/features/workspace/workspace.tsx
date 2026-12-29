@@ -538,11 +538,14 @@ export class Workspace extends React.Component<
           <ChatScreen
             messages={this.state.messages}
             advocate={role === "advocate"}
-            onSend={(q) =>
+            revision={this.props.initial.researchRevision}
+            passagesReady={this.props.initial.passagesReady}
+            defaultLanguage={this.state.language}
+            onSend={(q, language, context) =>
               this.save<Lookup>(
                 role === "advocate" ? "search" : "messages",
                 "POST",
-                { question: q },
+                { question: q, language, context },
                 (data) =>
                   this.setState((s) => ({
                     messages: [...s.messages, { ...data, question: q }],

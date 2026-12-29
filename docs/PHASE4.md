@@ -1,6 +1,6 @@
 # Semantic search on Windows
 
-BLIS can search the text of 1,059 sections by meaning as well as by heading. It uses a local English model. Without this optional setup, exact lookups and keyword search continue to work.
+BLIS can search the text of 1,197 sections by meaning as well as by heading. It uses a local English model. Without this optional setup, exact lookups and keyword search continue to work.
 
 ## Enable once
 
@@ -12,7 +12,7 @@ cd blis-backend
 .\.venv\Scripts\python.exe prepare_search.py
 ```
 
-The first run downloads three India Code PDFs and a model and tokenizer from Hugging Face. Allow a few minutes for CPU indexing. When the terminal reports 1,059 sections, [restart the API](../README.md#3-start-the-backend) from the project root. Existing accounts and cases stay in PostgreSQL.
+The first run downloads five India Code PDFs and a model and tokenizer from Hugging Face. Allow a few minutes for CPU indexing. When the terminal reports 1,197 sections, [restart the API](../README.md#3-start-the-backend) from the project root. Existing accounts and cases stay in PostgreSQL.
 
 In **AI legal assistant**, try “What happens if a witness cannot speak?” Look for a **Semantic match** and BSA §125. Open **Source information** and expand the heading to inspect the passage. An exact query such as `BNS 303` takes priority over similarity. Try `Section 63` to see the clarification prompt.
 
@@ -22,7 +22,7 @@ In **AI legal assistant**, try “What happens if a witness cannot speak?” Loo
 - [MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) embeds headings, example questions and overlapping text passages. The CPU encoder uses masked mean pooling and normalizes vectors to unit length.
 - With plain PostgreSQL, the backend compares vectors in memory. With pgvector installed in the public schema, the API also stores 384-dimensional vectors in PostgreSQL and runs cosine search there. Both paths combine topic matches with the existing keyword ranking. Scores are ranking signals, not legal confidence estimates.
 - Searches do not send questions to model providers. The local cache in `blis-backend/.blis-search/` stays out of Git. The existing citizen history saves results and excerpts. Advocate searches remain temporary.
-- Extracts are partial and may include PDF formatting errors. Links point to the start of a section. Verify the complete provision, exceptions, commencement and later amendments before relying on it. The three source editions are dated 6 October 2025.
+- Extracts are partial and may include PDF formatting errors. Links point to the start of a section. Verify the complete provision, exceptions, commencement and later amendments before relying on it. See [indexed editions](PHASE9.md#coverage-and-limitations) for dates.
 
 ## Maintenance
 

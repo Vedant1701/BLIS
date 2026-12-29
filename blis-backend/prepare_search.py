@@ -43,6 +43,9 @@ def extract(act, data):
                 raise ValueError(f"Unexpected page marker in {act}, page {num}")
             text = re.sub(r"(?m)^IndiaCode\s*$", "", text.split('\n', 1)[1])
             text = re.split(r"(?m)^1\. 1st (?:day of )?July, 2024", text)[0]
+            if act in ("RTI", "CPA"):
+                text = re.split(r"(?m)^1\. (?:The words|Subs\.|Ins\.|20th July, 2020)", text)[0]
+                text = text.removesuffix("IndiaCode")
             pages[num] = text
     starts = []
     for n, p, _ in rows:
@@ -107,15 +110,24 @@ def build():
     with tempfile.NamedTemporaryFile(dir=HOME, suffix=".npz", delete=False) as file:
         np.savez(file, docs=np.frombuffer(doc_bytes, dtype=np.uint8), matrix=matrix,
                  source=research.REVISION, revision=revision, format=FORMAT)
-    Path(file.name).replace(HOME / "passages.npz")
+    Path(file.name).replace(HOME / "passages-v2.npz")
     print(f"Ready: {len(rows)} sections, {len(docs)} vectors. Restart the API.")
 
 
 def check_sources():
+    issues = []
     for act, meta in research.SOURCES.items():
-        with urlopen(meta['url'], timeout=60) as r:
-            verify(r.read(32 * 1024 * 1024), meta['sha256'])
-        print(f"{act} matches the {meta['edition']} PDF. Check later amendments separately.")
+        try:
+            with urlopen(meta['url'], timeout=60) as r:
+                verify(r.read(32 * 1024 * 1024), meta['sha256'])
+        except (OSError, ValueError) as error:
+            issues.append(act)
+            status = "PDF changed" if isinstance(error, ValueError) else "unavailable"
+            print(f"{act} · {status}. Review the India Code listing and edition.")
+        else:
+            print(f"{act} matches the {meta['edition']} PDF. Check later amendments separately.")
+    if issues:
+        raise SystemExit("Review required: " + ", ".join(issues) + ". No files were changed.")
 
 
 if __name__ == "__main__":

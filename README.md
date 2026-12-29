@@ -1,12 +1,12 @@
 # BLIS • Bharat Legal Intelligence System
 
-**Phase 8 | Local academic build**
+**Phase 9 | Local academic build**
 
 Next.js 16 · React 19 · TypeScript · FastAPI · PostgreSQL
 
 BLIS helps students explore Indian statutes, inspect supporting text, prepare fictional matters and follow an inquiry across three role-based portals. Use fictional data only. This is an educational project. Verify legal information with current official sources and qualified professionals.
 
-[Quick start](#quick-start) · [Accounts and email](docs/PHASE8.md) · [Database and staff setup](SETUP.md) · [Three-portal walkthrough](docs/PHASE7.md) · [Test results](docs/VALIDATION.md) · [GitHub checks](https://github.com/Vedant1701/BLIS/actions)
+[Quick start](#quick-start) · [Phase 9 upgrade](docs/PHASE9.md) · [Accounts and email](docs/PHASE8.md) · [Database and staff setup](SETUP.md) · [Three-portal walkthrough](docs/PHASE7.md) · [Test results](docs/VALIDATION.md) · [GitHub checks](https://github.com/Vedant1701/BLIS/actions)
 
 ## What each portal does
 
@@ -16,13 +16,13 @@ BLIS helps students explore Indian statutes, inspect supporting text, prepare fi
 | Advocate | Research without saving queries, manage private cases, submit a directory profile, reply to inquiries, manage appointments and keep private client notes |
 | Administrator | Review directory listings, disable and restore accounts, inspect current counts, control template visibility, flag source reviews and inspect recent audit events |
 
-Search covers **1,059 sections** of BNS, BNSS and BSA in the indexed editions dated 6 October 2025. Exact and keyword lookup work without a model or API key. The [document tools](docs/PHASE6.md) read selectable PDF, DOCX and TXT content locally in the browser.
+Search covers **1,197 sections in five Acts**. Exact and keyword lookup work without a model or API key. Compare sections, continue from a citation and download a research brief without the chat. Hindi and Marathi reading guides cover 23 topics. The [document tools](docs/PHASE9.md#read-a-printed-scan) read PDF, DOCX, TXT and printed PNG or JPEG scans locally in the browser.
 
 ## Quick Start
 
-**Phase 8 upgrade** · Existing accounts keep their roles. New registration and password recovery require a code. The example below uses the backend terminal for fictional addresses only. For real delivery use the [SMTP instructions](docs/PHASE8.md#smtp-delivery) instead of console mode.
+**[Upgrading to Phase 9](docs/PHASE9.md#upgrade-from-phase-8)** · Keep your existing database. Stop both servers, back up PostgreSQL and install dependencies again with the commands in step 2. Run `npm.cmd ci` for the OCR language files. If you used local AI search, [rebuild the five-Act index](docs/PHASE4.md) before restarting. Previous results keep their original citations.
 
-**Upgrading an earlier copy?** Back up PostgreSQL, stop both servers, and use a fresh source folder. Reuse the existing database on port 5432. Install the dependencies below. Startup adds the new tables and columns. Existing profiles stay private. The optional model files are installed separately.
+**Accounts** · Existing accounts keep their roles. New registration and password recovery require a code. The example below uses the backend terminal for fictional addresses only. For real delivery use the [SMTP instructions](docs/PHASE8.md#smtp-delivery) instead of console mode.
 
 **Windows PowerShell** · Python 3.13 · Node.js 24 · PostgreSQL 19 for the existing Windows setup
 
@@ -96,6 +96,8 @@ Open **AI legal assistant** as a citizen and try the following searches. Refresh
 | `BNS 303` | Citation to PDF page 88 |
 | `Section 63` | A prompt to specify the Act |
 | `BSA 63` | Citation to PDF page 30 |
+| `RTI 6 vs RTI 7` | Compare two sections, then select **Download brief** |
+| `ग्राहक तक्रार कशी करावी?` | With the Marathi guide, CPA §35 and PDF page 21 |
 
 ### Try the three portals
 
@@ -120,7 +122,7 @@ A fresh directory is empty until a listing is approved. The bell retrieves curre
 
 The browser calls same-origin API routes. Next.js forwards requests to FastAPI. The API checks the session, role, ownership and record version before protected changes. PostgreSQL stores saved records and prevents two accepted appointments for either participant in the same slot.
 
-The Phase 8 suite includes 44 API and research checks, 26 browser scenarios and a separate database restart check. Hosted checks skip optional model tests. See the [validation record](docs/VALIDATION.md) for scope and limitations. [Run the tests](SETUP.md#5-run-the-automated-tests) only on a disposable local database ending in `_test`.
+The Phase 9 suite includes 48 API and research checks, 28 browser scenarios and a separate database restart check. Hosted checks skip optional model tests. See the [validation record](docs/VALIDATION.md) for scope and limitations. [Run the tests](SETUP.md#5-run-the-automated-tests) only on a disposable local database ending in `_test`.
 
 ## Phase guides
 
@@ -133,13 +135,14 @@ The Phase 8 suite includes 44 API and research checks, 26 browser scenarios and 
 | [6](docs/PHASE6.md) | Draft editing and export, document extraction, local judgment search and 530 IPC–BNS numeric pairs |
 | [7](docs/PHASE7.md) | Case tracking, directory review, inquiries, appointments, account controls and audit history |
 | [8](docs/PHASE8.md) | Portal selection, citizen verification, advocate applications, access decisions, account settings and password recovery |
+| [9](docs/PHASE9.md) | Expanded sources, local passage ranking, multilingual reading guides, explicit follow-ups, comparison, brief export and OCR |
 
 ## Limits and next work
 
-- Case status and hearing dates are manual. There is no court synchronization, live precedent feed, OCR or automated professional verification. Only English is implemented.
+- Case status and hearing dates are manual. There is no court synchronization, live precedent feed or automated professional verification. The interface and source texts use English. Always check OCR against the original scan.
 - Source editions can become outdated. Model-selected excerpts and numeric correspondences need human review.
 - Keep passwords, database URLs, model caches, uploaded documents and personal records out of Git. Before public use, address TLS, live email delivery checks, access limits, managed backups, privacy, load testing and independent security and legal review.
-- Phase 7 was exercised on Linux with PostgreSQL 16. The earlier Windows checks are recorded separately. Public deployment remains pending.
+- Phase 9 was exercised on Linux with PostgreSQL 16. The earlier Windows checks are recorded separately. Public deployment remains pending.
 
 ## Earlier interface previews
 

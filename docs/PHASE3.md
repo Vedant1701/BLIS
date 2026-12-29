@@ -21,7 +21,7 @@ Refresh after a citizen search to check that the original result and citations r
 
 ## Indexed India Code editions
 
-All three editions are dated **6 October 2025**. Later amendments are not tracked automatically.
+The original three editions below are dated **6 October 2025**. [Phase 9](PHASE9.md#coverage-and-limitations) adds RTI and CPA. Later amendments are not tracked automatically.
 
 | Act and official PDF | Sections |
 |---|---:|
@@ -29,7 +29,7 @@ All three editions are dated **6 October 2025**. Later amendments are not tracke
 | [Bharatiya Nagarik Suraksha Sanhita, 2023](https://indiacode.gov.in/server/api/core/bitstreams/73f93470-5f6a-4f0f-bc23-1309e32b9554/content) (BNSS) | 531 |
 | [Bharatiya Sakshya Adhiniyam, 2023](https://indiacode.gov.in/server/api/core/bitstreams/fa0f7526-d871-41f2-a644-2a42952211f5/content) (BSA) | 170 |
 
-The [index](../blis-backend/corpus/index.json) stores section numbers, starting pages and heading keywords. The [notes](../blis-backend/corpus/notes.json) add search aliases and brief explanations for 18 selected sections. BLIS links to the official PDFs for the full wording. Read the whole provision and check exceptions, commencement and later changes before relying on a result. The notes have not undergone independent legal review.
+The [index](../blis-backend/corpus/index.json) stores section numbers, starting pages and heading keywords. The [notes](../blis-backend/corpus/notes.json) add search aliases and brief explanations for 36 selected sections. BLIS links to the official PDFs for the full wording. Read the whole provision and check exceptions, commencement and later changes before relying on a result. The notes have not undergone independent legal review.
 
 ## Retrieval and storage
 

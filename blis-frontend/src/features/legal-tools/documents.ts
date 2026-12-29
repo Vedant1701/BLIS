@@ -1,9 +1,13 @@
 import { Unzip, UnzipInflate, strToU8, zipSync } from "fflate";
 
+import { scanner, renderScan, imageScan, type ScanOptions } from "./ocr";
+
 const maxText = 750000;
-export type Entry = { source: string; text: string };
+export type Entry = { source: string; text: string; confidence?: number };
 type Group = { label: string; rule: RegExp };
 export type Report = {
+  scans: Entry[];
+  empty: string[];
   count: number;
   words: number;
   groups: { label: string; entries: Entry[] }[];
@@ -54,7 +58,9 @@ export function review(rows: Entry[], judgment: boolean): Report {
     }
   }
   if (!entries.length)
-    throw Error("No selectable text found. Scanned pages require OCR.");
+    throw Error(
+      "No selectable or recognized text found. Try OCR or a clearer scan.",
+    );
   const groups = (judgment ? judgments : documents).map(
     ({ label, rule }, i) => {
       const matches = entries.filter((e) => rule.test(e.text));
@@ -66,7 +72,13 @@ export function review(rows: Entry[], judgment: boolean): Report {
   );
   if (!groups.some((g) => g.entries.length))
     groups.unshift({ label: "Opening text", entries: entries.slice(0, 3) });
-  return { words, count: rows.length, groups };
+  return {
+    words,
+    count: rows.length,
+    groups,
+    scans: rows.filter((r) => r.confidence !== undefined),
+    empty: rows.filter((r) => !r.text.trim()).map((r) => r.source),
+  };
 }
 
 function paragraphs(lines: string[]): Entry[] {
@@ -119,10 +131,23 @@ function wordText(bytes: Uint8Array) {
   );
 }
 
-export async function readFile(file: File, judgment: boolean) {
-  return review(await extractRows(file), judgment);
+export async function readFile(
+  file: File,
+  judgment: boolean,
+  options?: ScanOptions,
+) {
+  const engine = options ? scanner(options) : undefined;
+  try {
+    return review(await extractRows(file, engine, options?.signal), judgment);
+  } finally {
+    await engine?.close();
+  }
 }
-export async function extractRows(file: File) {
+export async function extractRows(
+  file: File,
+  engine?: ReturnType<typeof scanner>,
+  signal?: AbortSignal,
+) {
   if (!file.size || file.size > 10 * 1024 * 1024)
     throw Error("Choose a non-empty file under 10 MB.");
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -144,14 +169,19 @@ export async function extractRows(file: File) {
       if (doc.numPages > 200)
         throw Error("Please choose a PDF with at most 200 pages.");
       for (let page = 1; page <= doc.numPages; page++) {
+        signal?.throwIfAborted();
         const current = await doc.getPage(page);
         const items = await current.getTextContent();
         const text = items.items
           .map((it) => ("str" in it ? it.str : ""))
           .join(" ");
-        total += text.length;
+        const row =
+          !text.trim() && engine
+            ? await engine.recognize(await renderScan(current), "Page " + page)
+            : { source: "Page " + page, text };
+        total += row.text.length;
         if (total > maxText) throw Error("Please choose a shorter document.");
-        rows.push({ source: "Page " + page, text });
+        rows.push(row);
         current.cleanup();
       }
     } finally {
@@ -159,6 +189,18 @@ export async function extractRows(file: File) {
     }
   } else if (/\.docx$/i.test(file.name)) {
     rows = wordText(bytes);
+  } else if (engine && /\.(png|jpe?g)$/i.test(file.name)) {
+    if (
+      !(
+        bytes[0] === 0x89 &&
+        bytes[1] === 80 &&
+        bytes[2] === 78 &&
+        bytes[3] === 71
+      ) &&
+      !(bytes[0] === 255 && bytes[1] === 216)
+    )
+      throw Error("OCR needs a PNG or JPEG image.");
+    rows = [await engine.recognize(await imageScan(file), "Image 1")];
   } else if (/\.txt$/i.test(file.name)) {
     if (bytes.includes(0) || bytes.length > maxText * 4)
       throw Error("Use a shorter UTF-8 text file.");
