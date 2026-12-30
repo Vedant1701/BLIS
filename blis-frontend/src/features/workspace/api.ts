@@ -17,7 +17,7 @@ export type User = {
   language: string;
   profile: Profile | null;
 };
-export type Snapshot = {
+export type Snapshot = import("@/features/legal-chat/Library").Shelf & {
   portal: import("./portal").Portal;
   researchRevision?: string;
   passagesReady?: boolean;

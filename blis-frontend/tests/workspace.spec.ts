@@ -702,14 +702,23 @@ test("admin hides and restores an outline, reviews an edition and checks audit h
   await item.getByRole("button", { name: "Show" }).click();
   await expect(item.getByText("Available")).toBeVisible();
   await page.goto("/admin/legal-sources");
+  const filter = page.getByLabel("Filter records");
+  await expect(page.locator(".directory-row")).toHaveCount(12);
   for (const [act, count] of [
     ["RTI", "31 sections"],
     ["CPA", "107 sections"],
+    ["COI", "471 articles"],
+    ["LSA", "40 sections"],
+    ["RTE", "39 sections"],
   ]) {
-    await expect(
-      page.locator(".directory-row").filter({ hasText: act }),
-    ).toContainText(count);
+    await filter.fill(act.toLowerCase());
+    const row = page.locator(".directory-row");
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText(act, { exact: true })).toBeVisible();
+    await expect(row).toContainText(count);
   }
+  await filter.clear();
+  await expect(page.locator(".directory-row")).toHaveCount(12);
   const bsa = page.locator(".directory-row").filter({ hasText: "BSA" });
   await expect(bsa.getByText(/170 sections/)).toBeVisible();
   await bsa.getByRole("button", { name: "Mark reviewed" }).click();
@@ -1001,4 +1010,112 @@ test("Phase 9 reads an image and a scanned PDF on device without sending the fil
   await expect(page.getByText("OCR needs a PNG or JPEG image.")).toBeVisible();
   await expect(button(page, "Download OCR text")).toHaveCount(0);
   expect(sent).toEqual([]);
+});
+
+test("Phase 10 links constitutional rights to judgments and keeps the reading list private", async ({
+  page,
+}) => {
+  await citizen(page);
+  await page.goto("/citizen/chat");
+  await button(page, "Explore sources").click();
+  await page.getByLabel("Source collection").selectOption("court");
+  await expect(page.locator(".decision-link")).toHaveCount(4);
+  await page.getByLabel("Search guided topics").fill("puttaswamy");
+  await page.locator(".decision-link").click();
+  await expect(page.locator(".judgment-card")).toContainText(
+    "Order of the Court, 2(iii)",
+  );
+  await expect(page.locator(".judgment-card a")).toHaveAttribute(
+    "href",
+    /^https:\/\/api.sci.gov.in\/.*#page=546$/,
+  );
+  await expect(page.locator(".law-reference")).toContainText("Article 21");
+  const ready = page.waitForEvent("download");
+  await button(page, "Download brief").click();
+  const content = readFileSync(await (await ready).path(), "utf8");
+  expect(content).toContain("W.P. (C) 494/2012");
+  expect(content).toContain("legislative.gov.in");
+  await button(page, "Save citation").click();
+  await expect(button(page, "Saved (1)")).toBeVisible();
+  await page.reload();
+  await button(page, "Saved (1)").click();
+  await expect(page.locator(".library-row")).toContainText("Article 21");
+  await page.locator(".library-row button").first().click();
+  await expect(page.locator(".message-pair")).toHaveCount(2);
+  await page
+    .locator(".message-pair")
+    .last()
+    .getByRole("button", { name: "Continue from Article 21", exact: true })
+    .click();
+  await button(page, "Next article").click();
+  await expect(page.locator(".research-scope")).toContainText("Article 21A");
+  await button(page, "Saved (1)").click();
+  await button(page, "Remove Article 21").click();
+  await expect(button(page, "Saved (0)")).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Saved (0)")).toBeVisible();
+});
+
+test("Phase 10 mobile article comparison and a linked statutory follow-up", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await citizen(page);
+  await page.goto("/citizen/chat");
+  await button(page, "Article 21A vs RTE 3").click();
+  await expect(page.locator(".law-compare .law-reference")).toHaveCount(2);
+  await expect(
+    page.locator(".law-compare .law-reference").first(),
+  ).toHaveAttribute("href", /legislative.gov.in.*#page=42$/);
+  await expect(
+    page.locator(".law-compare .law-reference").last(),
+  ).toHaveAttribute("href", /indiacode.gov.in.*#page=6$/);
+  await page.getByLabel("Reading guide").selectOption("Marathi");
+  await button(page, "RTE §32").click();
+  await expect(
+    page.locator(".message-pair").last().locator("p[lang=mr]"),
+  ).toContainText("तक्रार");
+  await expect(
+    page.locator(".message-pair").last().locator(".law-reference"),
+  ).toContainText("RTE §32");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});
+
+test("Phase 10 advocate can bookmark a provision without retaining search history", async ({
+  page,
+}) => {
+  await staff(page, "advocate");
+  await page.goto("/advocate/research");
+  await page
+    .getByRole("textbox", { name: "Ask a legal question" })
+    .fill("मोफत वकील");
+  await button(page, "Send question").click();
+  await expect(page.locator(".law-reference")).toContainText("LSA §12");
+  await button(page, "Save citation").click();
+  await expect(button(page, "Saved (1)")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("How can BLIS help?")).toBeVisible();
+  await button(page, "Saved (1)").click();
+  await expect(page.locator(".library-row")).toContainText("LSA §12");
+  await button(page, "Remove LSA §12").click();
+  await expect(button(page, "Saved (0)")).toBeVisible();
+  await logout(page);
+  await staff(page, "admin");
+  await page.goto("/admin/legal-sources");
+  await expect(
+    page.locator(".directory-row").filter({ hasText: "COI" }),
+  ).toContainText("471 articles");
+  const source = page
+    .locator(".directory-row")
+    .filter({ hasText: "2024 INSC 813" });
+  await expect(source.getByRole("link")).toHaveAttribute(
+    "href",
+    /sci.gov.in.*#page=35$/,
+  );
+  await source.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(source.getByText("Reviewed", { exact: true })).toBeVisible();
 });

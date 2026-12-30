@@ -169,15 +169,19 @@ export function AdminScreen({
         return portal.sources.map((s) => ({
           key: s.key,
           title: s.name,
-          info: s.sections + " sections · " + s.edition,
+          info:
+            (s.unit === "judgment"
+              ? "Supreme Court"
+              : s.sections + " " + (s.unit || "sections")) +
+            " · " +
+            s.edition,
           status: s.active ? "Reviewed" : "To review",
           detail:
             s.title +
             "\nEdition " +
             s.edition +
             "\n" +
-            s.sections +
-            " indexed sections" +
+            (s.pinpoint || s.sections + " indexed " + (s.unit || "sections")) +
             (s.updated ? "\nUpdated " + indianTime(s.updated) : ""),
           controls: (
             <>
@@ -219,12 +223,21 @@ export function AdminScreen({
         }));
     }
   }
-  const rows = records().filter((x) =>
-    [x.title, x.info, x.status, x.detail]
-      .join(" ")
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  );
+  const all = records();
+  const term = search.trim().toLowerCase();
+  // A source code takes precedence over incidental text such as "rti" in "articles".
+  const source =
+    page === "legal-sources" && term
+      ? all.find((row) => row.title.toLowerCase() === term)
+      : undefined;
+  const rows = source
+    ? [source]
+    : all.filter((row) =>
+        [row.title, row.info, row.status, row.detail]
+          .join(" ")
+          .toLowerCase()
+          .includes(term),
+      );
   return (
     <>
       <Heading

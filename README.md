@@ -1,26 +1,26 @@
 # BLIS • Bharat Legal Intelligence System
 
-**Phase 9 | Local academic build**
+**Phase 10 | Local academic build**
 
 Next.js 16 · React 19 · TypeScript · FastAPI · PostgreSQL
 
 BLIS helps students explore Indian statutes, inspect supporting text, prepare fictional matters and follow an inquiry across three role-based portals. Use fictional data only. This is an educational project. Verify legal information with current official sources and qualified professionals.
 
-[Quick start](#quick-start) · [Phase 9 upgrade](docs/PHASE9.md) · [Accounts and email](docs/PHASE8.md) · [Database and staff setup](SETUP.md) · [Three-portal walkthrough](docs/PHASE7.md) · [Test results](docs/VALIDATION.md) · [GitHub checks](https://github.com/Vedant1701/BLIS/actions)
+[Quick start](#quick-start) · [Phase 10 upgrade](docs/PHASE10.md) · [Accounts and email](docs/PHASE8.md) · [Database and staff setup](SETUP.md) · [Three-portal walkthrough](docs/PHASE7.md) · [Test results](docs/VALIDATION.md) · [GitHub checks](https://github.com/Vedant1701/BLIS/actions)
 
 ## What each portal does
 
 | Portal | Working features |
 |---|---|
 | Citizen | Register, search statutes, save citations, track cases, prepare drafts, search selected judgments and request consultations |
-| Advocate | Research without saving queries, manage private cases, submit a directory profile, reply to inquiries, manage appointments and keep private client notes |
+| Advocate | Save selected citations without storing search history, manage private cases, submit a directory profile, reply to inquiries, manage appointments and keep private client notes |
 | Administrator | Review directory listings, disable and restore accounts, inspect current counts, control template visibility, flag source reviews and inspect recent audit events |
 
-Search covers **1,197 sections in five Acts**. Exact and keyword lookup work without a model or API key. Compare sections, continue from a citation and download a research brief without the chat. Hindi and Marathi reading guides cover 23 topics. The [document tools](docs/PHASE9.md#read-a-printed-scan) read PDF, DOCX, TXT and printed PNG or JPEG scans locally in the browser.
+Search **1,747 provision references** across the Constitution and seven Acts. Open the official PDF at the relevant page, compare provisions or follow links to four selected Supreme Court decisions. Citizens and advocates can save references to their own reading lists and download a brief. Hindi and Marathi guides cover 49 topics. Exact lookup works without a model or API key. [Document tools](docs/PHASE9.md#read-a-printed-scan) read PDF, DOCX, TXT and printed PNG or JPEG scans locally in the browser.
 
 ## Quick Start
 
-**[Upgrading to Phase 9](docs/PHASE9.md#upgrade-from-phase-8)** · Keep your existing database. Stop both servers, back up PostgreSQL and install dependencies again with the commands in step 2. Run `npm.cmd ci` for the OCR language files. If you used local AI search, [rebuild the five-Act index](docs/PHASE4.md) before restarting. Previous results keep their original citations.
+**[Upgrading from Phase 9](docs/PHASE10.md#upgrade-from-phase-9)** · Back up PostgreSQL, stop the two BLIS servers and update your existing clone. Restart with your current database and mail settings. The API adds the reading list automatically. Dependencies and the optional Phase 9 passage index are unchanged. If you are coming from Phase 8, first follow the [Phase 9 upgrade](docs/PHASE9.md#upgrade-from-phase-8).
 
 **Accounts** · Existing accounts keep their roles. New registration and password recovery require a code. The example below uses the backend terminal for fictional addresses only. For real delivery use the [SMTP instructions](docs/PHASE8.md#smtp-delivery) instead of console mode.
 
@@ -93,6 +93,9 @@ Open **AI legal assistant** as a citizen and try the following searches. Refresh
 
 | Search | Expected result |
 |---|---|
+| `Article 21A vs RTE 3` | Compare two official PDFs, then open the related RTE §32 guide |
+| `Puttaswamy` | Article 21 and a Supreme Court decision on PDF page 546. Select **Save citation**, then open **Saved** |
+| `मोफत वकील` | With the Marathi guide, LSA §12 and PDF page 11 |
 | `BNS 303` | Citation to PDF page 88 |
 | `Section 63` | A prompt to specify the Act |
 | `BSA 63` | Citation to PDF page 30 |
@@ -116,13 +119,13 @@ A fresh directory is empty until a listing is approved. The bell retrieves curre
 |---|---|
 | [blis-frontend/src](blis-frontend/src) | Next.js routing, role workspaces, shared components and document processing |
 | [blis-backend](blis-backend) | Sessions, permissions, portal operations, database schema and local retrieval |
-| [blis-backend/corpus](blis-backend/corpus) | Versioned section index, source manifest and topic notes |
+| [blis-backend/corpus](blis-backend/corpus) | Versioned indexes, source manifests, judgment references and multilingual topic notes |
 | [Browser tests](blis-frontend/tests) and [CI](.github/workflows/ci.yml) | Chromium workflows against a production build and disposable PostgreSQL database |
 | [docs](docs) | Phase guides and validation history |
 
 The browser calls same-origin API routes. Next.js forwards requests to FastAPI. The API checks the session, role, ownership and record version before protected changes. PostgreSQL stores saved records and prevents two accepted appointments for either participant in the same slot.
 
-The Phase 9 suite includes 48 API and research checks, 28 browser scenarios and a separate database restart check. Hosted checks skip optional model tests. See the [validation record](docs/VALIDATION.md) for scope and limitations. [Run the tests](SETUP.md#5-run-the-automated-tests) only on a disposable local database ending in `_test`.
+The Phase 10 suite includes 54 backend checks, 31 browser scenarios and a separate database restart check. Hosted checks skip optional model tests. See the [validation record](docs/VALIDATION.md) for scope and limitations. [Run the tests](SETUP.md#5-run-the-automated-tests) only on a disposable local database ending in `_test`.
 
 ## Phase guides
 
@@ -136,13 +139,14 @@ The Phase 9 suite includes 48 API and research checks, 28 browser scenarios and 
 | [7](docs/PHASE7.md) | Case tracking, directory review, inquiries, appointments, account controls and audit history |
 | [8](docs/PHASE8.md) | Portal selection, citizen verification, advocate applications, access decisions, account settings and password recovery |
 | [9](docs/PHASE9.md) | Expanded sources, local passage ranking, multilingual reading guides, explicit follow-ups, comparison, brief export and OCR |
+| [10](docs/PHASE10.md) | Constitutional articles, education and legal aid, four linked decisions, topic explorer and private reading lists |
 
 ## Limits and next work
 
 - Case status and hearing dates are manual. There is no court synchronization, live precedent feed or automated professional verification. The interface and source texts use English. Always check OCR against the original scan.
 - Source editions can become outdated. Model-selected excerpts and numeric correspondences need human review.
 - Keep passwords, database URLs, model caches, uploaded documents and personal records out of Git. Before public use, address TLS, live email delivery checks, access limits, managed backups, privacy, load testing and independent security and legal review.
-- Phase 9 was exercised on Linux with PostgreSQL 16. The earlier Windows checks are recorded separately. Public deployment remains pending.
+- Phase 10 was exercised on Linux with PostgreSQL 16. The earlier Windows checks are recorded separately. Public deployment remains pending.
 
 ## Earlier interface previews
 
@@ -186,6 +190,6 @@ The Phase 9 suite includes 48 API and research checks, 28 browser scenarios and 
 
 ## Sources and contributions
 
-[India Code](https://indiacode.gov.in/) supplies the dated statute editions. The [mapping guide](docs/PHASE6.md) records the NCRB correspondence source and its limitations. The project has no live connection to court or professional registers.
+[India Code](https://indiacode.gov.in/) supplies the dated statute editions. The [Phase 10 guide](docs/PHASE10.md#source-coverage) links the Constitution and four Supreme Court decisions to their official PDFs. The [mapping guide](docs/PHASE6.md) records the NCRB correspondence source and its limitations. The project has no live connection to court or professional registers.
 
 Use a feature branch and a tested pull request for contributions. The team has not selected a formal software license.

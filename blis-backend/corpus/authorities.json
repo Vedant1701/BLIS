@@ -1,0 +1,87 @@
+{
+  "COI": {
+    "title": "Constitution of India",
+    "edition": "2026-09-10",
+    "sections": 471,
+    "url": "https://www.legislative.gov.in/static/uploads/2025/08/b9a933fb88c0a5afba254256bc55a3f0.pdf",
+    "sha256": "c2e0f5f7a670d362038190d6792a688a37c25b3918b62f924cb7fe7444ae2608"
+  },
+  "LSA": {
+    "title": "Legal Services Authorities Act, 1987",
+    "edition": "2026-07-01",
+    "sections": 40,
+    "url": "https://indiacode.gov.in/server/api/core/bitstreams/b411dce1-4e3c-41ce-8d19-3fb1f2e735a3/content",
+    "sha256": "d508b7ae96c5ae6fae4ef20da188dc638774e7be968fe9d0c54e27b6a37519f1"
+  },
+  "RTE": {
+    "title": "Right of Children to Free and Compulsory Education Act, 2009",
+    "edition": "2026-09-01",
+    "sections": 39,
+    "url": "https://indiacode.gov.in/server/api/core/bitstreams/af6cc026-4583-45b2-86db-4d3db5ef1d3f/content",
+    "sha256": "1c4b9f693279057045dd9ef24daa50d3939f6770110681b9fe3dec428f287fb7"
+  },
+  "privacy": {
+    "title": "K.S. Puttaswamy v. Union of India",
+    "edition": "2017-08-24",
+    "url": "https://api.sci.gov.in/supremecourt/2012/35071/35071_2012_Judgement_24-Aug-2017.pdf",
+    "page": 546,
+    "pinpoint": "Order of the Court, 2(iii)",
+    "docket": "W.P. (C) 494/2012",
+    "marker": "the right to privacy is protected",
+    "links": [
+      "COI:21"
+    ],
+    "alias": "puttaswamy|puttaswami|privacy judgment|privacy case|पुट्टस्वामी",
+    "note": "The Court connected privacy to personal liberty under Article 21 and the wider freedoms in Part III. Read the final order alongside the separate opinions.",
+    "sha256": "5367b5b41e21f3d550e185242932b8f5796852de0fabac76699295a644055bf6"
+  },
+  "internet": {
+    "title": "Anuradha Bhasin v. Union of India",
+    "edition": "2020-01-10",
+    "url": "https://api.sci.gov.in/supremecourt/2019/28817/28817_2019_2_1501_19350_Judgement_10-Jan-2020.pdf",
+    "page": 127,
+    "pinpoint": "Paragraph 152(b–c), pp. 127–128",
+    "docket": "W.P. (C) 1031/2019",
+    "marker": "over the medium of internet",
+    "links": [
+      "COI:19"
+    ],
+    "alias": "anuradha bhasin|internet shutdown|internet ban|अनुराधा भसीन",
+    "note": "The directions discuss constitutional protection for expression and trade conducted online and limits on suspension orders. The judgment distinguishes these activities from a standalone right to internet access.",
+    "sha256": "10c8af07947fc5453da621a84b79a2be267acdf2a583949b1f8733b5875b7947"
+  },
+  "equality": {
+    "title": "Secretary, Ministry of Defence v. Babita Puniya",
+    "edition": "2020-02-17",
+    "url": "https://api.sci.gov.in/supremecourt/2010/20695/20695_2010_8_1501_20635_Judgement_17-Feb-2020.pdf",
+    "page": 52,
+    "pinpoint": "Paragraphs 68–69",
+    "docket": "C.A. 9367–9369/2011",
+    "marker": "women officers on ssc",
+    "links": [
+      "COI:14",
+      "COI:16",
+      "COI:15"
+    ],
+    "alias": "babita puniya|babita punia|women in the army|बबीता पुनिया",
+    "note": "The Court considered women officers serving on short service commissions in the Army and directed consideration for permanent commission in the streams at issue. Read the specific limits in the directions.",
+    "sha256": "91ece2252788c0186e991fceab6b9847c04e6f715d173a1ceaf3c760224f434a"
+  },
+  "services": {
+    "title": "Suhas Chakma v. Union of India",
+    "edition": "2024-10-23",
+    "url": "https://api.sci.gov.in/supremecourt/2020/19935/19935_2020_3_1501_56637_Judgement_23-Oct-2024.pdf",
+    "page": 35,
+    "pinpoint": "Paragraph 34(vi)",
+    "docket": "2024 INSC 813",
+    "marker": "awareness is the key",
+    "links": [
+      "COI:39A",
+      "LSA:12",
+      "LSA:13"
+    ],
+    "alias": "suhas chakma|2024 insc 813|सुहास चकमा",
+    "note": "The Court called for greater public awareness of legal aid services. Its directions discuss communication in local languages and access for people in custody.",
+    "sha256": "7bac70baa3474df877ecff764aa867ab41354b1c7eeeb25b20cac705359a3f14"
+  }
+}

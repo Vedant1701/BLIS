@@ -112,3 +112,13 @@ CREATE TABLE IF NOT EXISTS email_challenges (
     window_end timestamptz NOT NULL DEFAULT now() + interval '15 minutes',
     PRIMARY KEY (email, purpose)
 );
+
+-- Phase 10. Save only the explicitly chosen reference, never the originating query.
+CREATE TABLE IF NOT EXISTS reading_list (
+    owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    act text NOT NULL,
+    identifier text NOT NULL,
+    revision text NOT NULL,
+    saved_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (owner_id, act, identifier)
+);

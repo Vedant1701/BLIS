@@ -96,7 +96,10 @@ class Accounts(unittest.TestCase):
         self.client.post(self.url+"/cases", json={"title": "Demo"})
         self.client.post(self.url+"/drafts", json={"title": "Outline", "body": "Saved text"})
         self.client.post(self.url+"/messages", json={"question": "A sample question"})
+        ref = {"act": "COI", "section":"21A", "revision":self.client.get(self.url).json()["researchRevision"]}
+        self.assertEqual(self.client.put(self.url+"/reading-list", json=ref).status_code, 200)
         before = self.client.get(self.url).json()
+        self.assertEqual(before["bookmarks"], [ref])
         self.assertEqual(len(before["activity"]), 2)
         self.assertEqual(before["questions"], ["A sample question"])
         old = self.client.cookies[cookie]
@@ -105,6 +108,8 @@ class Accounts(unittest.TestCase):
         self.signin()
         self.assertEqual(self.client.get(self.url).json()["activity"], [])
         self.assertEqual(self.client.get(self.url).json()["questions"], [])
+        self.assertEqual(self.client.get(self.url).json()["bookmarks"], [])
+        self.assertEqual(self.client.request("DELETE",self.url+"/reading-list", json=ref).json()["bookmarks"], [])
         self.assertEqual(self.client.delete(self.url+"/history",
                          headers={"X-Account": first["id"]}).status_code, 409)
         self.assertEqual(self.client.delete(self.url+"/history").status_code, 200)

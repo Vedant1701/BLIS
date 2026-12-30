@@ -9,6 +9,7 @@ from urllib.request import urlopen
 
 from encoder import ASSETS, Encoder, FORMAT, HOME, MODEL, VERSION, verify
 import research
+import authorities
 
 
 def fetch(destination, urls, digest):
@@ -116,14 +117,14 @@ def build():
 
 def check_sources():
     issues = []
-    for act, meta in research.SOURCES.items():
+    for act, meta in (research.SOURCES | authorities.MANIFEST).items():
         try:
             with urlopen(meta['url'], timeout=60) as r:
                 verify(r.read(32 * 1024 * 1024), meta['sha256'])
         except (OSError, ValueError) as error:
             issues.append(act)
             status = "PDF changed" if isinstance(error, ValueError) else "unavailable"
-            print(f"{act} · {status}. Review the India Code listing and edition.")
+            print(f"{act} · {status}. Review the official source and edition.")
         else:
             print(f"{act} matches the {meta['edition']} PDF. Check later amendments separately.")
     if issues:
