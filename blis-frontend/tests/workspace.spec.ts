@@ -702,14 +702,23 @@ test("admin hides and restores an outline, reviews an edition and checks audit h
   await item.getByRole("button", { name: "Show" }).click();
   await expect(item.getByText("Available")).toBeVisible();
   await page.goto("/admin/legal-sources");
+  const filter = page.getByLabel("Filter records");
+  await expect(page.locator(".directory-row")).toHaveCount(12);
   for (const [act, count] of [
     ["RTI", "31 sections"],
     ["CPA", "107 sections"],
+    ["COI", "471 articles"],
+    ["LSA", "40 sections"],
+    ["RTE", "39 sections"],
   ]) {
-    await expect(
-      page.locator(".directory-row").filter({ hasText: act }),
-    ).toContainText(count);
+    await filter.fill(act.toLowerCase());
+    const row = page.locator(".directory-row");
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText(act, { exact: true })).toBeVisible();
+    await expect(row).toContainText(count);
   }
+  await filter.clear();
+  await expect(page.locator(".directory-row")).toHaveCount(12);
   const bsa = page.locator(".directory-row").filter({ hasText: "BSA" });
   await expect(bsa.getByText(/170 sections/)).toBeVisible();
   await bsa.getByRole("button", { name: "Mark reviewed" }).click();

@@ -223,12 +223,21 @@ export function AdminScreen({
         }));
     }
   }
-  const rows = records().filter((x) =>
-    [x.title, x.info, x.status, x.detail]
-      .join(" ")
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  );
+  const all = records();
+  const term = search.trim().toLowerCase();
+  // A source code takes precedence over incidental text such as "rti" in "articles".
+  const source =
+    page === "legal-sources" && term
+      ? all.find((row) => row.title.toLowerCase() === term)
+      : undefined;
+  const rows = source
+    ? [source]
+    : all.filter((row) =>
+        [row.title, row.info, row.status, row.detail]
+          .join(" ")
+          .toLowerCase()
+          .includes(term),
+      );
   return (
     <>
       <Heading
