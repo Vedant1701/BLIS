@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 import research
+import authorities
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -65,6 +66,19 @@ TEMPLATES = {
 SOURCES = {code + "-" + research.REVISION: code for code in research.SOURCES}
 
 
+EXTRA = {code + "-" + meta["sha256"]: code for code, meta in authorities.MANIFEST.items()}
+SOURCES.update(EXTRA)
+
+
+def source_row(code):
+    if code in research.SOURCES:
+        return {**research.SOURCES[code], "name": code}
+    item = authorities.MANIFEST[code]
+    if code in authorities.CASES:
+        return {**authorities.case_info(item), "name": item["docket"], "sections": 0, "unit": "judgment"}
+    return {**item, "name": code, "unit": "articles" if code == "COI" else "sections"}
+
+
 def seed(db):
     for key in (*TEMPLATES, *SOURCES):
         db.execute("INSERT INTO catalogue(key,active) VALUES (%s,%s) ON CONFLICT DO NOTHING",
@@ -98,7 +112,7 @@ def snapshot(db, user):
             """SELECT id,profile,listing,revision FROM users WHERE role='advocate' AND enabled
                AND listing IN ('Pending','Approved') ORDER BY listing DESC, name"""
         ).fetchall()
-        data["sources"] = [{**items[key], **research.SOURCES[code], "name": code}
+        data["sources"] = [{**items[key], **source_row(code)}
                            for key, code in SOURCES.items()]
         data["events"] = db.execute(
             """SELECT e.id,u.name,e.action,e.target,e.occurred FROM audit_events e

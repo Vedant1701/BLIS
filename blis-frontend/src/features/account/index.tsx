@@ -365,8 +365,8 @@ export function SettingsScreen({
         <Panel>
           <h3>Saved history</h3>
           <p className="muted">
-            Remove your cases, drafts and chat history. Shared inquiries and
-            appointments stay in the inbox.
+            Remove your cases, drafts, saved citations and chat history. Shared
+            inquiries and appointments stay in the inbox.
           </p>
           <Button kind="secondary" onClick={onReset}>
             Clear saved history

@@ -12,6 +12,7 @@ import mail_codes
 import portals
 from portals import Input, Name, Title
 import research
+import authorities
 import evidence
 import semantic
 import psycopg
@@ -164,8 +165,9 @@ Act = Literal["BNS", "BNSS", "BSA", "RTI", "CPA"]
 
 
 class Reference(Input):
-    act: Act
-    section: int = Field(ge=1, le=531)
+    act: Literal["BNS", "BNSS", "BSA", "RTI", "CPA", "COI", "RTE", "LSA"]
+    section: (Annotated[int, Field(strict=True, ge=1, le=531)] |
+              Annotated[str, Field(pattern=r"^[1-9][0-9]{0,2}[A-Z]{0,2}$")])
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
@@ -342,6 +344,32 @@ def me(auth=Depends(private)):
     return auth[1]
 
 
+def saved_items(db, owner):
+    return db.execute("""SELECT act, identifier AS section, revision FROM reading_list
+                         WHERE owner_id=%s ORDER BY saved_at DESC,act,identifier""", (owner,)).fetchall()
+
+
+@app.put("/api/workspace/{role}/reading-list")
+def bookmark(data: Reference, auth=Depends(personal)):
+    db, user = auth
+    if data.revision != research.CURRENT or not research.exists(data.act, data.section):
+        raise HTTPException(409, "Unknown or outdated provision. Please search again.")
+    db.execute("""INSERT INTO reading_list (owner_id, act, identifier, revision)
+                  VALUES (%s,%s,%s,%s) ON CONFLICT (owner_id,act,identifier)
+                  DO UPDATE SET revision=excluded.revision, saved_at=now()""",
+               (user["id"], data.act, str(data.section), data.revision))
+    return {"bookmarks": saved_items(db, user["id"])}
+
+
+@app.delete("/api/workspace/{role}/reading-list")
+def unbookmark(data: Reference, auth=Depends(personal)):
+    db, user = auth
+    db.execute("""DELETE FROM reading_list WHERE owner_id=%s AND act=%s
+                  AND identifier=%s AND revision=%s""",
+               (user["id"], data.act, str(data.section), data.revision))
+    return {"bookmarks": saved_items(db, user["id"])}
+
+
 @app.get("/api/workspace/{role}")
 def load(auth=Depends(workspace)):
     db, user = auth
@@ -354,7 +382,9 @@ def load(auth=Depends(workspace)):
     messages = [{"question": r["question"], **(r["research"] or research.no_match(
         "Saved before section search was added. Ask again to look up the source."))} for r in rows]
     return {"user": user, "activity": activity, "portal": portals.snapshot(db, user), "questions": [r["question"] for r in messages],
-            "messages": messages, "researchRevision":research.REVISION, "passagesReady":bool(semantic.load(research.REVISION)),
+            "messages": messages, "bookmarks": saved_items(db, user["id"]) if user["role"] != "admin" else [],
+            "topics": authorities.catalogue() if user["role"] != "admin" else [],
+            "researchRevision":research.CURRENT, "passagesReady":bool(semantic.load(research.REVISION)),
             "evidenceReady": bool(semantic.load(research.REVISION) and evidence.enabled())}
 
 
@@ -476,6 +506,7 @@ def clear_questions(auth=Depends(personal)):
 def clear_history(auth=Depends(personal)):
     db, user = auth
     clear_questions(auth)
+    db.execute("DELETE FROM reading_list WHERE owner_id=%s", (user["id"],))
     db.execute("DELETE FROM activity WHERE owner_id=%s", (user["id"],))
     return {"cleared": True}
 

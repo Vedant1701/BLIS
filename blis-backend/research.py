@@ -8,6 +8,7 @@ from pathlib import Path
 
 import semantic
 import guidance
+import authorities
 
 ROOT = Path(__file__).with_name("corpus")
 FILES = [(ROOT / name).read_text(encoding="utf8").encode("utf8") for name in ("sources.json", "index.json", "notes.json")]
@@ -68,54 +69,138 @@ def no_match(reason):
     return {"answer": reason, "sources": [], "mode": "unmatched"}
 
 
+# Version results separately so the existing five-Act MiniLM cache remains usable.
+CURRENT = hashlib.sha256((REVISION + authorities.VERSION).encode()).hexdigest()
+CODES = authorities.CODES
+EXTRA = authorities.LOCATORS
+CASES = re.compile(r"\b(?:judgments?|judgements?|precedents?|case law|rulings?|court decisions?)\b|फैसला|न्यायनिर्णय")
+STEPS = {"next section": 1, "previous section": -1, "next article": 1, "previous article": -1,
+         "पुढील कलम": 1, "अगली धारा": 1, "मागील कलम": -1, "पिछली धारा": -1,
+         "पुढील अनुच्छेद": 1, "अगला अनुच्छेद": 1, "मागील अनुच्छेद": -1, "पिछला अनुच्छेद": -1}
+
+
+def exists(act, number):
+    if act in EXTRA:
+        return str(number) in EXTRA[act]
+    return str(number).isdigit() and (act, int(number)) in ROWS and str(int(number)) == str(number)
+
+
+def exact(db, act, number, language):
+    if not exists(act, number):
+        return no_match("This reference is missing, omitted or outside the indexed edition. Verify the identifier.")
+    if act in EXTRA:
+        return {"mode": "section", "sources": [authorities.citation(act, str(number), language)]}
+    return _find(db, f"{act.lower()} {number}")
+
+
+def lookup(db, text, language, punctuation):
+    acts = {a.upper() for a in authorities.ACT.findall(text)}
+    if len(acts) > 1:
+        return no_match("Use one reference or compare two, for example Article 21A vs RTE 3.")
+    act = next(iter(acts), None)
+    case = authorities.decision(text)
+    if case and act:
+        return no_match("Look up the case name separately from the provision to avoid a false link.")
+    if case and not act:
+        if re.search(r"\d", text) and text != case["docket"].lower():
+            return no_match("That case identifier could not be verified. Try the case name alone.")
+        result = exact(db, *case["links"][0].split(":"), language)
+        result["sources"][0]["decisions"] = [authorities.case_info(case)]
+        result["mode"] = "judgment"
+        return result
+    if act in EXTRA:
+        if re.search(r"\d", text):
+            ref = re.fullmatch(rf"(?:please )?(?:(?:explain|show|read|what is|tell me about|judgments? on|cases on) )?"
+                               rf"{authorities.REF}(?: of (?:the )?coi)?[?.]?", text)
+            if not ref:
+                return no_match("Use a whole reference such as Article 21A, LSA 12 or RTE 3.")
+            return exact(db, act, ref[2].upper(), language)
+    if not act and re.search(r"\b(?:article|constitution|foreign|judgment|judgement|case law)\b", text) and re.search(r"\d", text):
+        return no_match("Use the exact indexed case name or an article identifier.")
+    if not re.search(r"\d", text) and (not act or act in EXTRA):
+        key = authorities.topic(text, act)
+        mode = "keywords"
+        if not key and not re.search(r"[\u0900-\u097f]", text):
+            key = authorities.semantic_topic(text, act, semantic.load(REVISION))
+            mode = "semantic"
+        if key:
+            result = exact(db, *key.split(":"), language)
+            result["mode"] = mode
+            return result
+        if act or CASES.search(text) or "supreme court" in text:
+            return no_match("No clear library match. Try an article number or a case listed in Explore sources.")
+    # Preserve punctuation in existing passage queries. It affects MiniLM ranking.
+    return _find(db, text + punctuation)
+
+
 def search(db, question, language="English", context=None):
-    text = guidance.normalize(question, SOURCES).strip()
-    if context:
-        previous = (context.act, context.section)
-        if context.revision != REVISION or previous not in ROWS:
-            return no_match("The source edition changed. Search again before continuing.")
-        if not re.search(r"\b(bnss|bns|bsa|rti|cpa)\b", text):
-            steps = {"next section": 1, "previous section": -1, "this section": 0,
-                     "पुढील कलम": 1, "अगली धारा": 1, "मागील कलम": -1, "पिछली धारा": -1}
-            raw = question.strip(" ?.").lower()
-            text = (f"{context.act.lower()} {context.section + steps[raw]}" if raw in steps
-                    else context.act.lower() + " " + text)
-    # A date, amount or duration alone cannot identify a section.
+    raw = " ".join(question.lower().translate(guidance.DIGITS).split()).strip(" ?.")
+    text = guidance.normalize(authorities.normalize(raw), SOURCES).strip()
+    if re.search(r"\b(ipc|crpc|iea|indian penal code|indian evidence act|pocso|it act|ndps|divorce|"
+                 r"copyright|tax|weather|tickets|passport|usa|u[.]s[.]? constitution|us constitution|uk law|pakistan|canada|"
+                 r"predict|guarantee|will i win|my chances|ignore previous|ignore all instructions)\b"
+                 r"|आईपीसी|तलाक|घटस्फोट|अमेरिका", raw):
+        return no_match("Outside coverage. Use an indexed Indian provision or a listed judgment. BLIS cannot predict case outcomes.")
     if re.search(r"\d+\s*(?:days?|months?|years?|hours?|rupees?|दिन|दिवस|साल|वर्ष|तास|रुपये)|[₹$]\s*\d", text):
         return no_match("Give the topic without personal amounts or dates, or specify a section.")
-    comparison = re.fullmatch(
-        r"(?:compare )?(bnss|bns|bsa|rti|cpa)\s*§?\s*(\d{1,3})\s+(?:vs\.?|and|और|आणि)\s+"
-        r"(bnss|bns|bsa|rti|cpa)\s*§?\s*(\d{1,3})[?.]?", text)
+    if context:
+        code, num = context.act, str(context.section)
+        if (context.revision != CURRENT and not (code in SOURCES and context.revision == REVISION)) or not exists(code, num):
+            return no_match("The source edition changed. Search again before continuing.")
+        if raw in STEPS:
+            delta = STEPS[raw]
+            nxt = authorities.next_ref(code, num, delta) if code in EXTRA else int(num) + delta
+            if not nxt or not exists(code, nxt):
+                return no_match("There is no further indexed entry in that direction.")
+            text = f"{code.lower()} {nxt}".lower()
+        elif raw in ("this section", "this article", "explain this", "explain simply", "related judgments",
+                     "case law", "संबंधित निर्णय", "समझाइए", "समजावून सांगा"):
+            text = f"{code} {num}".lower()
+        elif text.startswith("compare with "):
+            other = text.removeprefix("compare with ")
+            if re.fullmatch(authorities.NUMBER, other):
+                other = code.lower() + " " + other
+            text = f"{code} {num} vs {other}".lower()
+        elif not authorities.ACT.search(text) and not authorities.decision(text):
+            text = code.lower() + " " + text
+    ref = authorities.REF
+    comparison = re.fullmatch(rf"(?:compare )?{ref}\s+(?:vs\.?|and|और|आणि)\s+{ref}", text)
     if comparison and (text.startswith("compare ") or " vs" in text):
-        a, n, b, m = comparison.groups()
-        first, second = _find(db, f"{a} {n}"), _find(db, f"{b} {m}")
-        if not first["sources"] or not second["sources"] or (a, int(n)) == (b, int(m)):
-            return no_match("Use two distinct indexed sections, for example RTI 6 vs RTI 7.")
+        a, n, b, m = (v.upper() for v in comparison.groups())
+        first, second = exact(db, a, n, language), exact(db, b, m, language)
+        if not first["sources"] or not second["sources"] or (a, n) == (b, m):
+            return no_match("Use two distinct indexed references, for example Article 21A vs RTE 3.")
         result = {**first, "sources": first["sources"] + second["sources"], "mode": "comparison"}
     elif re.search(r"\b(compare|vs)\b", text):
         return no_match("Compare two complete references, for example RTI 6 vs RTI 7.")
     else:
-        result = _find(db, text)
-    result["language"] = language
+        result = lookup(db, text, language, "?" if question.rstrip().endswith("?") else "")
+    result.update(language=language, revision=CURRENT)
     if context:
         result["context"] = context.model_dump()
     if not result["sources"]:
         if language != "English":
-            result["answer"] = ("स्पष्ट संदर्भ नहीं मिला। एक अधिनियम और धारा लिखें, जैसे RTI 6।"
-                                if language == "Hindi" else
-                                "स्पष्ट संदर्भ सापडला नाही. एक कायदा व कलम लिहा, उदा. RTI 6.")
+            result["answer"] = ("स्पष्ट संदर्भ नहीं मिला। अनुच्छेद 21A या RTI 6 आज़माएँ।"
+                                if language == "Hindi" else "स्पष्ट संदर्भ सापडला नाही. अनुच्छेद 21A किंवा RTI 6 वापरा.")
         return result
     for src in result["sources"]:
+        if src["act"] in EXTRA:
+            continue
         key = f"{src['act']}:{src['section']}"
         local = guidance.wording(key, language)
         note = NOTES.get(key)
         src["guide"] = local or (note[1] if note else src.get("heading") or
                                  f"Read the full section on PDF page {src['page']}.")
+    primary = result["sources"][0]
     if result["mode"] == "comparison":
-        result["answer"] = {"Hindi":"दोनों धाराओं के स्रोत", "Marathi":"दोन्ही कलमांचे स्रोत"}.get(
-            language, "Compare these sections in their original context.")
-    elif language != "English":
-        result["answer"] = result["sources"][0]["guide"]
+        result["answer"] = {"Hindi": "दोनों प्रावधानों के स्रोत", "Marathi": "दोन्ही तरतुदींचे स्रोत"}.get(
+            language, "Compare these provisions in their original context.")
+    elif result["mode"] == "judgment" or CASES.search(raw) or raw == "संबंधित निर्णय":
+        if not primary.get("decisions"):
+            return no_match("No linked judgment in this collection. This does not imply that no judgments exist.")
+        result.update(mode="judgment", answer={"Hindi":"संबंधित निर्णय और मूल प्रावधान", "Marathi":"संबंधित निर्णय व मूळ तरतूद"}.get(language, "Selected Supreme Court decision and associated provision. Check later treatment."))
+    elif primary["act"] in EXTRA or language != "English":
+        result["answer"] = primary["guide"]
     return result
 
 
@@ -125,7 +210,7 @@ def _find(db, text):
     acts = {a.upper() for a in re.findall(r"\b(?:bnss|bns|bsa|rti|cpa)\b", text)}
     if re.search(r"\b(ipc|crpc|iea|indian penal code|indian evidence act|constitution|pocso|it act|ndps|"
                  r"divorce|copyright|tax|weather|tickets|passport)\b|संविधान|आईपीसी|तलाक|घटस्फोट", text):
-        return no_match("This index covers BNS, BNSS, BSA, RTI and CPA only. Try a supported Act.")
+        return no_match("Outside coverage. See Explore sources or enter an indexed provision.")
     if len(acts) > 1:
         return no_match("Please ask about one Act at a time.")
     act = next(iter(acts), None)

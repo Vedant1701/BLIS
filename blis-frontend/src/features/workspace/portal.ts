@@ -48,6 +48,8 @@ export type Portal = {
   templates: Entry[];
   sources: (Entry & {
     sections: number;
+    unit?: string;
+    pinpoint?: string;
     title: string;
     edition: string;
     url: string;

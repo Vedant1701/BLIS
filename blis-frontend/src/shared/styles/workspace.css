@@ -102,3 +102,47 @@
 .assistant-message > div {min-width: 0;}
 .scan-option {margin: 12px 0; font-size: 14px;}
 .scan-option input {width: auto;}
+
+/* The research library stays in the workspace at all viewport sizes. */
+.research-tabs, .citation-actions, .citation-links, .library-filters, .library-row {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.research-tabs { padding: 0 18px; border-bottom: 1px solid var(--line); }
+.research-tabs button, .library-entry button, .library-row button, .citation-links button {
+  color: inherit; background: transparent; cursor: pointer; border: none;
+  font: inherit; text-align: left; padding: 0;
+}
+.research-tabs button {
+  padding: 12px 3px; border-bottom: 3px solid transparent; color: var(--muted); font-size: 13px;
+}
+.research-tabs button[aria-pressed="true"] { color: var(--accent, #0c8278); border-bottom-color: currentColor; font-weight: 700; }
+.library-pane { max-width: 740px; margin: 0 auto; }
+.library-filters { margin: 14px 0; }
+.library-filters :is(input,select) {
+  color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px; font-size: 14px; min-width: 0; max-width: 100%;
+}
+.library-filters input { flex: 1 1 180px; }
+.library-entry,.library-row { border-bottom: 1px solid var(--line); padding: 9px 0; font-size: 14px; }
+.library-entry button, .library-row button:first-child {
+  display:flex; align-items: center; gap: 12px; padding: 8px 0; width: 100%; flex: 1;
+}
+.library-entry b, .library-row b { min-width: 82px; color: var(--accent,#0c8278); }
+.library-entry span {flex: 1;}
+.library-pane button:hover,.citation-links button:hover,.judgment-card a:hover {text-decoration: underline;}
+.library-entry button.decision-link, .library-row button:last-child {font-size: 13px; color: var(--muted);}
+.citation-links { margin-top: 14px; color: var(--muted); font-size: 12px; gap: 6px; }
+.citation-links button { border: 1px solid var(--line); padding: 6px 8px; border-radius: 8px; color:var(--accent,#0c8278); }
+.judgment-card {border-left: 3px solid var(--accent,#0c8278); padding: 10px 14px; margin: 12px 0; background:var(--bg);border-radius:0 9px 9px 0;}
+.judgment-card small {font-size:11px; color:var(--muted);}
+.judgment-card h4 {font-size:15px; margin:4px 0;}
+.judgment-card a {color:var(--accent,#0c8278); font-size:13px; font-weight:600;}
+.citation-actions button {text-align:left;}
+@media(max-width:600px) {
+  .research-tabs {gap: 12px; padding:0 12px;}
+  .research-tabs button {font-size:12px;}
+  .chat-main .law-reference {flex-wrap:wrap;}
+}

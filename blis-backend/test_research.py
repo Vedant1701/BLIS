@@ -79,7 +79,7 @@ class Research(unittest.TestCase):
     def test_refuse_unsupported_or_incomplete_comparisons(self):
         with main.connect() as db:
             for q in ["RTI 6 vs RTI 6", "CPA 35 vs RTI 32", "RTI 6 vs", "compare RTI 6",
-                      "धारा ६", "कलम ३५", "आरटीआय ३२", "संविधान १४", "मौसम",
+                      "धारा ६", "कलम ३५", "आरटीआय ३२", "संविधान ९९९", "मौसम",
                       "RTI 30 days", "CPA ₹100", "RTI ३० दिवस", "CPA 35(1)", "RTI 6 vs 7"]:
                 self.assertFalse(research.search(db, q)["sources"], q)
 
@@ -87,11 +87,113 @@ class Research(unittest.TestCase):
         from io import BytesIO
         from unittest.mock import patch
         import prepare_search
-        results = [OSError("offline")] + [BytesIO(b"changed") for _ in range(4)]
+        results = [OSError("offline")] + [BytesIO(b"changed") for _ in range(11)]
         with patch("prepare_search.urlopen", side_effect=results) as fetch, patch("builtins.print"):
             with self.assertRaisesRegex(SystemExit, "BNS, BNSS, BSA, RTI, CPA"):
                 prepare_search.check_sources()
-            self.assertEqual(fetch.call_count, 5)
+            self.assertEqual(fetch.call_count, 12)
+
+    def test_phase10_locators_and_topic_links(self):
+        import authorities
+        with main.connect() as db:
+            self.assertEqual(sum(map(len, authorities.LOCATORS.values())), 550)
+            for code, entries in authorities.LOCATORS.items():
+                for number, (page, _) in entries.items():
+                    hit = research.search(db, f"{code} {number}")
+                    self.assertEqual(hit["mode"], "section", (code, number))
+                    self.assertEqual(hit["sources"][0]["url"], authorities.MANIFEST[code]["url"] + f"#page={page}")
+            for key, row in authorities.READINGS.items():
+                for linked in row[-1].split():
+                    self.assertTrue(research.exists(*linked.split(":")), (key, linked))
+                for language in ("Hindi", "Marathi"):
+                    hit = research.search(db, key.replace(":", " "), language)
+                    self.assertRegex(hit["answer"], r"[\u0900-\u097f]")
+
+    def test_phase10_cases_and_cross_references(self):
+        with main.connect() as db:
+            for query, key, page in [
+                ("Article 21A", "COI:21A", 42), ("Article 243-I", "COI:243I", 0),
+                ("मुफ्त वकील", "LSA:12", 11), ("मोफत वकील", "LSA:12", 11),
+                ("Constitution of India Article 39A", "COI:39A", 53), ("संविधान १४", "COI:14", 37),
+                ("अनुच्छेद २१", "COI:21", 42), ("शिक्षणाचा अधिकार", "COI:21A", 42),
+                ("LSA 22C", "LSA:22C", 16), ("school complaint", "RTE:32", 15),
+                ("RTE 17", "RTE:17", 11), ("permanent lok adalat", "LSA:22B", 0)]:
+                hit = research.search(db, query)
+                self.assertTrue(hit["sources"], query)
+                top = hit["sources"][0]
+                self.assertEqual(f"{top['act']}:{top['section']}", key)
+                if page:
+                    self.assertEqual(top["page"], page)
+            for query, page in [("Puttaswamy", 546), ("Anuradha Bhasin", 127),
+                                ("2024 INSC 813", 35), ("Babita Puniya", 52)]:
+                result = research.search(db, query)
+                self.assertEqual(result["mode"], "judgment", query)
+                case = result["sources"][0]["decisions"][0]
+                self.assertTrue(case["url"].startswith("https://api.sci.gov.in/"))
+                self.assertTrue(case["url"].endswith(f"#page={page}"))
+                self.assertTrue(case["pinpoint"])
+            for query in ["Article 21A vs RTE 3", "Article 22 vs BNSS 47", "COI 21 vs COI 21A"]:
+                hit = research.search(db, query)
+                self.assertEqual(hit["mode"], "comparison", query)
+                self.assertEqual(len(hit["sources"]), 2)
+
+    def test_phase10_context_and_abstention(self):
+        with main.connect() as db:
+            scope = main.Reference(act="COI", section="21", revision=research.CURRENT)
+            for q, number in [("next article", "21A"), ("पुढील अनुच्छेद", "21A"),
+                              ("previous article", "20"), ("explain this", "21")]:
+                hit = research.search(db, q, "Marathi", scope)
+                self.assertEqual(hit["sources"][0]["section"], number, q)
+            self.assertEqual(research.search(db, "related judgments", context=scope)["mode"], "judgment")
+            self.assertEqual(research.search(db, "compare with 21A", context=scope)["mode"], "comparison")
+            for number in ("124A", "124B", "124C"):
+                hit = research.search(db, f"Article {number}")
+                self.assertIn("Historical text", hit["sources"][0]["caution"])
+            old = scope.model_copy(update={"revision": "f"*64})
+            self.assertFalse(research.search(db, "next article", context=old)["sources"])
+            for q in ["Article 14(1)", "Article 21AB", "COI 31", "COI 238", "RTE 40", "Article 999",
+                      "LSA 22Z", "Article 21 vs Article 21", "predict my case on Article 21",
+                      "IPC 21", "US Constitution Article 1", "Case law on RTE 5", "Puttaswamy 9999",
+                      "Article -14", "Article 14 and 15", "unknown supreme court judgment"]:
+                self.assertFalse(research.search(db, q)["sources"], q)
+
+    @unittest.skipUnless(research.semantic.load(research.REVISION), "Install optional MiniLM model")
+    def test_phase10_semantic_questions(self):
+        with main.connect() as db:
+            for q, key in [("How do I pay for a lawyer if I have no money?", "LSA:12"),
+                           ("A teacher hit my daughter at school. Is that allowed?", "RTE:17")]:
+                result = research.search(db, q)
+                self.assertEqual(result["mode"], "semantic", q)
+                source = result["sources"][0]
+                self.assertEqual(f"{source['act']}:{source['section']}", key)
+                self.assertNotIn("passage_revision", result)
+
+    def test_reading_list_permissions_and_privacy(self):
+        url = self.url + "/reading-list"
+        ref = {"act": "COI", "section": "21A", "revision": research.CURRENT}
+        self.assertEqual(self.client.put(url, json=ref).status_code, 401)
+        self.signin()
+        for _ in range(2):
+            self.assertEqual(self.client.put(url, json=ref).json()["bookmarks"], [ref])
+        self.assertEqual(self.client.put(url, json={**ref, "text":"private"}).status_code, 422)
+        self.assertEqual(self.client.put(url, json={**ref, "section":"31"}).status_code, 409)
+        self.assertEqual(self.client.put(url, json={**ref, "revision":"0"*64}).status_code, 409)
+        self.client.delete(self.url + "/messages")
+        self.assertEqual(self.client.get(self.url).json()["bookmarks"], [ref])
+        self.assertEqual(self.client.put("/api/workspace/advocate/reading-list", json=ref).status_code, 403)
+        self.client.delete(self.url + "/history")
+        self.assertEqual(self.client.get(self.url).json()["bookmarks"], [])
+
+    def test_advocate_saves_only_chosen_citation(self):
+        self.signin("advocate")
+        url = "/api/workspace/advocate"
+        query = self.client.post(url+"/search", json={"question":"private life"}).json()
+        ref = {"act":"COI", "section":"21", "revision":query["revision"]}
+        self.assertEqual(self.client.put(url+"/reading-list", json=ref).json()["bookmarks"], [ref])
+        data = self.client.get(url).json()
+        self.assertEqual(data["messages"], [])
+        self.assertEqual(data["bookmarks"], [ref])
+        self.assertEqual(self.client.request("DELETE", url+"/reading-list", json=ref).json()["bookmarks"], [])
 
     def test_index(self):
         main.initialize()

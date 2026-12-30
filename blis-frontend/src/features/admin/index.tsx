@@ -169,15 +169,19 @@ export function AdminScreen({
         return portal.sources.map((s) => ({
           key: s.key,
           title: s.name,
-          info: s.sections + " sections · " + s.edition,
+          info:
+            (s.unit === "judgment"
+              ? "Supreme Court"
+              : s.sections + " " + (s.unit || "sections")) +
+            " · " +
+            s.edition,
           status: s.active ? "Reviewed" : "To review",
           detail:
             s.title +
             "\nEdition " +
             s.edition +
             "\n" +
-            s.sections +
-            " indexed sections" +
+            (s.pinpoint || s.sections + " indexed " + (s.unit || "sections")) +
             (s.updated ? "\nUpdated " + indianTime(s.updated) : ""),
           controls: (
             <>

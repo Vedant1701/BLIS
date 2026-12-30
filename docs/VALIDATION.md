@@ -1,5 +1,20 @@
 # BLIS validation record
 
+## Phase 10 · 30 December 2026
+
+The [Phase 10 guide](PHASE10.md) covers the upgrade, manual checks and source maintenance. Run [the automated suite](../SETUP.md#5-run-the-automated-tests) against a disposable database. GitHub runs the standard installation and skips model-dependent checks. See [Actions](https://github.com/Vedant1701/BLIS/actions) for the result on each commit.
+
+| Area | Local verification on Linux and PostgreSQL 16 |
+|---|---|
+| API and retrieval | 54 checks passed with the local MiniLM and Qwen models enabled. The 20 research tests passed again with pgvector. The second run repeats coverage. |
+| Source integrity | All 12 PDF hashes matched. Rebuilt the 550 new page references in memory and matched the checked-in index. Checked text markers on all four judgment pages. Tested the 1,197 earlier references, the 550 new ones, related links and all 26 additions in Hindi and Marathi. |
+| Error handling | Checked missing and omitted entries, malformed article numbers, stale context, inconsistent comparisons, unlisted judgments, simulated download errors, cross-account isolation and rejection of invalid saves. Preserved the question mark in an evidence query after a regression changed its first match. |
+| Frontend | Type checking and the production build passed. A focused run of ten Chromium scenarios passed with the optional models, OCR, private bookmarks, judgment links and export, admin review and a 390-pixel comparison. The full suite contains 31 scenarios. |
+| Upgrade | Initialized a Phase 9 database with a fictional account, case, draft, saved result and BSA review. After repeated Phase 10 startup the original data remained, new sources awaited review and an Article 21A bookmark persisted. |
+| Restart | A separate PostgreSQL and API restart test confirmed that the case, draft, chat and reading list survived restart, logout and sign-in. The local launcher checks all eleven required tables. |
+
+The source checks show that the index matches the selected files. They cannot establish whether later law changes the answer. The sample questions are regression tests. Independent legal and language review, physical devices, Windows execution of Phase 10, live SMTP, load testing and public deployment remain outside these runs.
+
 ## Phase 9 · 29 December 2026
 
 Run [the standard checks](../SETUP.md#5-run-the-automated-tests) against a disposable database. The CI suite has 48 backend tests and 28 browser scenarios, including model-dependent tests that skip on a basic install. See [GitHub Actions](https://github.com/Vedant1701/BLIS/actions) for the result for each commit.

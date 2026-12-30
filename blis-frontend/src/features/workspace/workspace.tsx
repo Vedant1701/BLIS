@@ -79,6 +79,7 @@ type Modal = { title: string; body: string; source?: ChatMessage };
 type State = {
   route: Route;
   messages: ChatMessage[];
+  bookmarks: Snapshot["bookmarks"];
   activity: Activity[];
   mobile: boolean;
   dark: boolean;
@@ -105,6 +106,7 @@ export class Workspace extends React.Component<
   state: State = {
     route: this.props.initialRoute,
     messages: this.props.initial.messages,
+    bookmarks: this.props.initial.bookmarks,
     activity: this.props.initial.activity,
     mobile: false,
     dark: this.props.initial.user.dark,
@@ -445,7 +447,7 @@ export class Workspace extends React.Component<
                   ],
                   [
                     "book",
-                    "Indexed sections",
+                    "Indexed provisions",
                     String(
                       portal.sources.reduce((sum, r) => sum + r.sections, 0),
                     ),
@@ -537,6 +539,17 @@ export class Workspace extends React.Component<
         return (
           <ChatScreen
             messages={this.state.messages}
+            topics={this.props.initial.topics}
+            bookmarks={this.state.bookmarks}
+            change={(item, remove) =>
+              this.save<{ bookmarks: Snapshot["bookmarks"] }>(
+                "reading-list",
+                remove ? "DELETE" : "PUT",
+                item,
+                (x) => this.setState(x),
+                remove ? "Citation removed" : "Citation saved",
+              )
+            }
             advocate={role === "advocate"}
             revision={this.props.initial.researchRevision}
             passagesReady={this.props.initial.passagesReady}
@@ -644,14 +657,19 @@ export class Workspace extends React.Component<
             onReset={() => {
               if (
                 window.confirm(
-                  "Permanently delete your saved cases, drafts and chat?",
+                  "Permanently delete your saved cases, drafts, chat and citations?",
                 )
               )
                 void this.save(
                   "history",
                   "DELETE",
                   undefined,
-                  () => this.setState({ messages: [], activity: [] }),
+                  () =>
+                    this.setState({
+                      messages: [],
+                      activity: [],
+                      bookmarks: [],
+                    }),
                   "History cleared",
                 );
             }}
